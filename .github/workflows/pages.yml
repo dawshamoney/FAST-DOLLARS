@@ -10,6 +10,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  statuses: write
 
 concurrency:
   group: pages
@@ -30,16 +31,30 @@ jobs:
         env:
           GITHUB_PAGES: 'true'
           VITE_STATIC_MODE: 'true'
-      # One fixed public location, for validating against live data; an outage must not block deployment.
-      - name: Capture small geographic diagnostic sample
-        id: map_diagnostic
+      # A fixed public point, not user data. External failures must not block publishing.
+      - name: Install browser diagnostic dependency
         continue-on-error: true
-        run: node scripts/capture-map-sample.mjs
-      - name: Upload geographic diagnostic
-        if: steps.map_diagnostic.outcome == 'success'
+        run: npm install --no-save --package-lock=false playwright-core
+      - name: Try live Alexandria in a real browser
+        id: live_map
+        continue-on-error: true
+        run: node scripts/live-browser-diagnostic.mjs
+      - name: Publish live diagnostic status
+        if: always() && steps.live_map.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.live_map.outcome }}
+        run: |
+          state=failure
+          if [ "$OUTCOME" = success ]; then state=success; fi
+          description="$(cat map-diagnostic/result.txt 2>/dev/null || echo 'Browser diagnostic did not complete')"
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state="$state" -f context="Live map browser diagnostic" -f description="${description:0:140}"
+      - name: Upload live diagnostic screenshot
+        if: always() && steps.live_map.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
-          name: map-diagnostic
+          name: live-map-diagnostic
           path: map-diagnostic/
           retention-days: 1
       - uses: actions/upload-pages-artifact@v3

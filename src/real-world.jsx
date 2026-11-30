@@ -5,7 +5,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Globe2, LogOut, Footprints, 
 import { makeProjection, fetchElevation } from './vendor/opengeoworld/data.js';
 import { fetchOSMVectorTiles, VECTOR_TILES_ATTRIBUTION } from './vendor/opengeoworld/vectortiles.js';
 import { buildModel } from './vendor/opengeoworld/mesh.js';
-import { inPolygon, bbox } from './vendor/opengeoworld/nature.js';
+import { createNavigation } from './navigation.js';
 import { loadFacadeLibrary } from './vendor/opengeoworld/facades.js';
 
 const EarthExplorer = lazy(() => import('./earth.jsx'));
@@ -19,18 +19,6 @@ function disposeMeshes(root) {
     const materials = Array.isArray(o.material) ? o.material : [o.material];
     materials.forEach(m => m?.dispose());
   });
-}
-
-// Convert real OSM footprints to the local, metre-based frame used by OpenGeoWorld.
-function collisionPolygons(items, proj) {
-  return items.map(p => {
-    const polygon = { outer: p.outer.map(([lat, lon]) => proj.toLocal(lat, lon)), holes: (p.holes || []).map(r => r.map(([lat, lon]) => proj.toLocal(lat, lon))) };
-    return { ...polygon, box: bbox(polygon.outer) };
-  });
-}
-function isBlocked(polygons, x, z) {
-  const n = -z;
-  return polygons.some(p => x >= p.box[0] && x <= p.box[2] && n >= p.box[1] && n <= p.box[3] && inPolygon(x, n, p));
 }
 
 function renderCity(canvas, data, state, appearance) {
@@ -59,12 +47,12 @@ function renderCity(canvas, data, state, appearance) {
     if (idleClip) idle = mixer.clipAction(idleClip); if (walkClip) walk = mixer.clipAction(walkClip); current = idle; current?.play();
   }, undefined, () => console.warn('Character model unavailable; using the fallback.'));
 
-  const obstacles = collisionPolygons(data.buildings, data.proj);
-  const waters = collisionPolygons(data.water, data.proj);
-  const keys = state.keys; let yaw = 0, distance = 8, dragging = false, pointerX = 0, frame, last = performance.now();
+  const navigation = data.navigation;
+  state.canLand = () => !navigation.blocked(local.position.x, local.position.z);
+  const keys = state.keys; let yaw = 0, pitch = .28, distance = 8, dragging = false, pointerX = 0, pointerY = 0, frame, last = performance.now();
   camera.position.set(local.position.x, local.position.y + 4, local.position.z + distance);
-  const down = e => { if (e.button !== 0) return; dragging = true; pointerX = e.clientX; canvas.setPointerCapture(e.pointerId); };
-  const move = e => { if (!dragging) return; yaw -= (e.clientX - pointerX) * .006; pointerX = e.clientX; };
+  const down = e => { if (e.button !== 0) return; dragging = true; pointerX = e.clientX; pointerY = e.clientY; canvas.setPointerCapture(e.pointerId); };
+  const move = e => { if (!dragging) return; yaw -= (e.clientX - pointerX) * .006; pitch = clamp(pitch + (e.clientY - pointerY) * .005, .08, 1.15); pointerX = e.clientX; pointerY = e.clientY; };
   const up = () => { dragging = false; };
   const wheel = e => { e.preventDefault(); distance = clamp(distance + e.deltaY * .01, 4, 18); };
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('wheel', wheel, { passive: false });
@@ -75,24 +63,22 @@ function renderCity(canvas, data, state, appearance) {
     frame = requestAnimationFrame(tick); const dt = Math.min((now - last) / 1000, .05); last = now; if (state.paused) return;
     const dx = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0);
     const dz = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0);
-    if (state.flying) state.altitude = clamp(state.altitude + ((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * dt * 8, 5, 85);
+    if (state.flying) { const altitude = clamp(state.altitude + ((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * dt * 8, 2, 85); if (!navigation.blocked(local.position.x, local.position.z, altitude, true)) state.altitude = altitude; }
     if (dx || dz) {
       const len = Math.hypot(dx, dz), vx = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / len, vz = (-dx * Math.sin(yaw) + dz * Math.cos(yaw)) / len;
       const speed = state.flying ? 12 : 4.5, nx = local.position.x + vx * dt * speed, nz = local.position.z + vz * dt * speed;
-      if (Math.hypot(nx, nz) < RADIUS && (state.flying || (!isBlocked(obstacles, nx, nz) && !isBlocked(waters, nx, nz)))) { local.position.x = nx; local.position.z = nz; }
+      const next = navigation.move(local.position.x, local.position.z, nx - local.position.x, nz - local.position.z, state.flying ? state.altitude : 0, state.flying);
+      local.position.x = next.x; local.position.z = next.z;
       local.rotation.y = Math.atan2(vx, vz);
     }
-    // Do not land inside a building or water polygon.
-    const canLand = !isBlocked(obstacles, local.position.x, local.position.z) && !isBlocked(waters, local.position.x, local.position.z);
-    if (!state.flying && !canLand) { local.position.x = data.spawn.x; local.position.z = data.spawn.z; }
     const targetY = data.ground(local.position.x, -local.position.z) + (state.flying ? state.altitude : 0);
     local.position.y += (targetY - local.position.y) * Math.min(dt * 5, 1);
-    cameraTarget.set(local.position.x + Math.sin(yaw) * distance, local.position.y + distance * .45, local.position.z + Math.cos(yaw) * distance); camera.position.lerp(cameraTarget, Math.min(dt * 5, 1)); camera.lookAt(local.position.x, local.position.y + 1.4, local.position.z);
+    cameraTarget.set(local.position.x + Math.sin(yaw) * Math.cos(pitch) * distance, local.position.y + 1.4 + Math.sin(pitch) * distance, local.position.z + Math.cos(yaw) * Math.cos(pitch) * distance); camera.position.lerp(cameraTarget, Math.min(dt * 5, 1)); camera.lookAt(local.position.x, local.position.y + 1.4, local.position.z);
     if (mixer) { mixer.update(dt); const next = dx || dz ? walk : idle; if (next && next !== current) { next.reset().fadeIn(.2).play(); current?.fadeOut(.2); current = next; } }
     renderer.render(scene, camera);
   }
   frame = requestAnimationFrame(tick);
-  return () => { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel); disposeMeshes(scene); renderer.dispose(); };
+  return () => { disposed = true; state.canLand = null; cancelAnimationFrame(frame); observer.disconnect(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel); disposeMeshes(scene); renderer.dispose(); };
 }
 
 export default function RealWorld({ destination, appearance, onExit, onTravel }) {
@@ -104,6 +90,17 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
   const [attempt, setAttempt] = useState(0);
   const [flying, setFlying] = useState(false);
   const [earth, setEarth] = useState(false);
+  const [hint, setHint] = useState('');
+  const hintTimer = useRef(null);
+  const toggleFlight = () => {
+    const s = state.current;
+    if (s.flying && !s.canLand?.()) {
+      setHint('لا يمكن الهبوط هنا؛ ابتعد عن الماء والمباني أولًا.');
+      clearTimeout(hintTimer.current); hintTimer.current = setTimeout(() => setHint(''), 3500);
+      return;
+    }
+    s.flying = !s.flying; setFlying(s.flying); setHint('');
+  };
 
   useEffect(() => {
     const s = state.current; let canceled = false, dispose = null, terrainTimer;
@@ -123,25 +120,29 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
         const ground = (east, north) => { if (!elev) return 0; const [lat, lon] = proj.toLatLon(east, north); return elev(lat, lon) - base; };
         const model = buildModel({ buildings: osm.buildings, proj, ground, radius: RADIUS, nature: { water: osm.water, vegetation: osm.vegetation, trees: [], rows: [] }, roads: osm.roads, rails: osm.rails, facades, terrainRes: 128 });
         if (canceled) { disposeMeshes(model.group); return; }
-        dispose = renderCity(canvas.current, { ...model, proj, ground, buildings: osm.buildings, water: osm.water }, s, appearance);
+        const navigation = createNavigation({ buildings: osm.buildings, water: osm.water, roads: osm.roads, proj, radius: RADIUS });
+        const safe = navigation.nearestFree(model.spawn.x, model.spawn.z);
+        if (!safe) { disposeMeshes(model.group); throw new Error('no-spawn'); }
+        model.spawn = { ...model.spawn, ...safe, y: ground(safe.x, -safe.z) + 1 };
+        dispose = renderCity(canvas.current, { ...model, proj, ground, navigation }, s, appearance);
         setStats({ buildings: model.count, roads: model.roadCount, water: model.water.length, hasElevation: !!elev, attribution: VECTOR_TILES_ATTRIBUTION });
         setStatus('');
-      } catch (e) { console.error('Unable to build the geographic scene', e); if (!canceled) { setStatus(''); setError(e.message === 'no-data' ? 'لا توجد بيانات كافية لهذا الموضع. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : 'لم نتمكن من جلب بيانات المكان. قد تكون خدمة الخرائط غير متاحة أو محجوبة؛ تحقق من الاتصال ثم حاول مرة أخرى.'); } }
+      } catch (e) { console.error('Unable to build the geographic scene', e); if (!canceled) { setStatus(''); setError(e.message === 'no-data' ? 'لا توجد بيانات كافية لهذا الموضع. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : e.message === 'no-spawn' ? 'لم نجد نقطة آمنة للبدء هنا. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : 'لم نتمكن من جلب بيانات المكان. قد تكون خدمة الخرائط غير متاحة أو محجوبة؛ تحقق من الاتصال ثم حاول مرة أخرى.'); } }
     })();
-    const keyDown = e => { if (s.paused || ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return; const key = e.key.toLowerCase(); if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault(); if (key === ' ' && !e.repeat) { s.flying = !s.flying; setFlying(s.flying); } else s.keys.add(key); };
+    const keyDown = e => { if (s.paused || ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return; const key = e.key.toLowerCase(); if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault(); if (key === ' ' && !e.repeat) { if (s.canLand) toggleFlight(); } else s.keys.add(key); };
     const keyUp = e => s.keys.delete(e.key.toLowerCase()), blur = () => s.keys.clear();
     window.addEventListener('keydown', keyDown); window.addEventListener('keyup', keyUp); window.addEventListener('blur', blur);
-    return () => { canceled = true; clearTimeout(terrainTimer); dispose?.(); s.keys.clear(); window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp); window.removeEventListener('blur', blur); };
+    return () => { canceled = true; clearTimeout(terrainTimer); clearTimeout(hintTimer.current); dispose?.(); s.keys.clear(); window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp); window.removeEventListener('blur', blur); };
   }, [destination, appearance, attempt]);
 
   const moveButton = (key, Icon, label) => <button aria-label={label} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); state.current.keys.add(key); }} onPointerUp={() => state.current.keys.delete(key)} onPointerCancel={() => state.current.keys.delete(key)} onLostPointerCapture={() => state.current.keys.delete(key)}><Icon size={19}/></button>;
-  const toggleFlight = () => { state.current.flying = !state.current.flying; setFlying(state.current.flying); };
   return <div className="world-screen real-world" dir="rtl">
     <canvas className="world-canvas" ref={canvas} aria-label="منطقة ثلاثية الأبعاد من بيانات الخرائط"/>
     <div className="world-top"><button className="world-brand" onClick={onExit}><span className="brand-mark">✦</span><span>رُوح<small>ROOH WORLD</small></span></button><div className="world-top-center">{destination.name} <span className="world-beta">منطقة تجريبية</span></div><button className="exit-button" onClick={onExit} aria-label="العودة للوادي"><LogOut size={16}/><span>العودة للوادي</span></button></div>
     {status && <div className="real-status" role="status"><span className="real-spinner"/>{status}<small>يُحمَّل جزء محدود حول النقطة، وقد يستغرق ذلك وقتًا.</small></div>}
     {error && <div className="real-error" role="alert"><strong>تعذّر بناء المكان</strong><p>{error}</p><div><button onClick={() => setAttempt(n => n + 1)}>إعادة المحاولة</button><button onClick={() => { state.current.paused = true; setEarth(true); }}>اختر مكانًا آخر</button><button onClick={onExit}>العودة للوادي</button></div></div>}
-    {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>منطقة بقطر تقريبي ٥٠٠ متر من بيانات الخرائط، وليست تصويرًا حقيقيًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><div className="world-hint"><span>WASD أو الأسهم للحركة · المسافة للطيران · E و Q للارتفاع · اسحب لتدوير الكاميرا</span></div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div><button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · AWS Terrain Tiles عند توفرها · OpenGeoWorld</div></>}
+    {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>منطقة بقطر تقريبي ٥٠٠ متر من بيانات الخرائط، وليست تصويرًا حقيقيًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><div className="world-hint"><span>WASD أو الأسهم للحركة · المسافة للطيران · E و Q للارتفاع · اسحب لتدوير الكاميرا ورفعها أو خفضها</span></div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div><button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · AWS Terrain Tiles عند توفرها · OpenGeoWorld</div></>}
+    {hint && <div className="real-hint" role="status">{hint}</div>}
     <button className="real-earth-button" onClick={() => { state.current.keys.clear(); state.current.paused = true; setEarth(true); }}><Globe2 size={17}/> اختر مكانًا</button>
     {earth && <Suspense fallback={<div className="earth-loading">جارٍ فتح الخريطة…</div>}><EarthExplorer onClose={() => { state.current.paused = false; setEarth(false); }} onTravel={place => { setEarth(false); onTravel(place); }}/></Suspense>}
   </div>;

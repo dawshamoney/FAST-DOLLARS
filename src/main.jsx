@@ -49,7 +49,7 @@ function App() {
           <h1>عالمٌ يشبه<br/><span>ما تتخيله.</span></h1>
           <p className="hero-description">حلّق فوق المألوف. اكتشف واديًا جديدًا، واترك لخيالك مساحة أبعد من الحدود.</p>
           <div className="hero-buttons"><button className="primary-button" onClick={() => setJoin(true)}>ابدأ رحلتك <ArrowLeft size={18}/></button><a className="text-button" href="#about"><span className="circle-arrow"><ArrowDown size={15}/></span> اكتشف عالم رُوح</a></div>
-          <button className="earth-hero-link" onClick={() => setEarth(true)}><Globe2 size={17}/> استكشف خريطة الأرض <span>خريطة ثنائية الأبعاد</span></button>
+          <button className="earth-hero-link" onClick={() => setEarth(true)}><Globe2 size={17}/> استكشف خريطة الأرض <span>اختر مكانًا لزيارته تجريبيًا</span></button>
           <div className="hero-caption"><span className="caption-spark">✦</span> وادي البداية متاح للاستكشاف الآن <span className="caption-line"/></div>
         </div>
         <div className="hero-side" aria-hidden="true"><span>عَالَمٌ أَقْرَبُ إِلَيْكَ</span><div/><span>01 / 03</span></div>

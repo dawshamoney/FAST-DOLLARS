@@ -4,7 +4,9 @@ import 'leaflet/dist/leaflet.css';
 
 // Starting points for the map; the geographic scene depends on external data availability.
 const PLACES = [
-  { name: 'الإسكندرية', country: 'مصر', lat: 31.2001, lng: 29.9187 },
+  { name: 'الإسكندرية', country: 'مصر · قرب المكتبة والبحر', lat: 31.20889, lng: 29.90917 },
+  { name: 'قلعة قايتباي', country: 'الإسكندرية · قرب البحر', lat: 31.2135, lng: 29.8854 },
+  { name: 'كوبري ستانلي', country: 'الإسكندرية · الكورنيش', lat: 31.23502, lng: 29.94852 },
   { name: 'القاهرة', country: 'مصر', lat: 30.0444, lng: 31.2357 },
   { name: 'مكة المكرمة', country: 'السعودية', lat: 21.3891, lng: 39.8579 },
   { name: 'إسطنبول', country: 'تركيا', lat: 41.0082, lng: 28.9784 },
@@ -61,7 +63,7 @@ function MapView({ onTravel }) {
     if (!map) return;
     if (markerRef.current) { map.removeLayer(markerRef.current); markerRef.current = null; }
     setSelected(place);
-    map.setView([place.lat, place.lng], 12);
+    map.setView([place.lat, place.lng], 15);
   };
 
   return <div className="earth-workspace">
