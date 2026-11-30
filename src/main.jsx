@@ -6,7 +6,7 @@ import './style.css';
 
 const isStaticPreview = import.meta.env.VITE_STATIC_MODE === 'true';
 const features = [
-  { icon: Compass, number: '01', title: 'اكتشف بلا حدود', text: 'أماكن تحلم بها، وآفاق جديدة تنتظرك. تحرّك على مهل، واستكشف بطريقتك.', label: 'متاح الآن · الجزيرة الأولى', image: 'rooh-explore.jpg' },
+  { icon: Compass, number: '01', title: 'اكتشف بلا حدود', text: 'أماكن تحلم بها، وآفاق جديدة تنتظرك. تحرّك على مهل، واستكشف بطريقتك.', label: 'متاح الآن · وادي البداية', image: 'rooh-explore.jpg' },
   { icon: UsersRound, number: '02', title: 'التقِ بأرواح تشبهك', text: 'لحظات حقيقية مع أناس حقيقيين. شارك الطريق، أو استمتع بالهدوء وحدك.', label: 'ضمن الرؤية القادمة', image: 'rooh-neon-world.jpg' },
   { icon: MoonStar, number: '03', title: 'اقترب من السكينة', text: 'مساحة اختيارية للتأمل والهدوء، تترك فيها ضجيج العالم خلفك للحظة.', label: 'ضمن الرؤية القادمة', image: 'rooh-serenity.jpg' },
 ];
@@ -38,9 +38,9 @@ function App() {
         <div className="hero-content">
           <div className="eyebrow"><span className="eyebrow-dot"/> بوابتك إلى عالم جديد <span className="eyebrow-line"/></div>
           <h1>عالمٌ يشبه<br/><span>ما تتخيله.</span></h1>
-          <p className="hero-description">حلّق فوق المألوف. اكتشف جزيرة من نور، واترك لخيالك مساحة أبعد من الحدود.</p>
+          <p className="hero-description">حلّق فوق المألوف. اكتشف واديًا جديدًا، واترك لخيالك مساحة أبعد من الحدود.</p>
           <div className="hero-buttons"><button className="primary-button" onClick={() => setJoin(true)}>ابدأ رحلتك <ArrowLeft size={18}/></button><a className="text-button" href="#about"><span className="circle-arrow"><ArrowDown size={15}/></span> اكتشف عالم رُوح</a></div>
-          <div className="hero-caption"><span className="caption-spark">✦</span> الجزيرة الأولى متاحة للاستكشاف الآن <span className="caption-line"/></div>
+          <div className="hero-caption"><span className="caption-spark">✦</span> وادي البداية متاح للاستكشاف الآن <span className="caption-line"/></div>
         </div>
         <div className="hero-side" aria-hidden="true"><span>عَالَمٌ أَقْرَبُ إِلَيْكَ</span><div/><span>01 / 03</span></div>
         <div className="hero-bottom"><span>ROOH WORLD  /  AN OPEN BEGINNING</span><span className="scroll-cue">تَمَهَّل وَاسْتَكْشِف <ArrowDown size={14}/></span></div>

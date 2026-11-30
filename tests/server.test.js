@@ -39,7 +39,7 @@ test('world sessions, movement, chat and cleanup work together', async t => {
   assert.equal((await next(a, 'joined')).player.name, 'نور');
   b.send(JSON.stringify({ type: 'move', x: 99, y: 5, z: -99 }));
   const movement = await next(a, 'move');
-  assert.deepEqual([movement.x, movement.y, movement.z], [24, 5, -24]);
+  assert.deepEqual([movement.x, movement.y, movement.z], [72, 5, -72]);
   b.send(JSON.stringify({ type: 'chat', text: 'أهلًا <عالم>' }));
   const chat = await next(a, 'chat');
   assert.equal(chat.text, 'أهلًا عالم');

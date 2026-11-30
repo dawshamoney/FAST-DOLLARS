@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Compass, Footprints, LogOut, MessageCircle, Send, Sparkles, Users, Wind, X } from 'lucide-react';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Compass, Footprints, LogOut, Map as MapIcon, MessageCircle, Send, Sparkles, Users, Wind, X } from 'lucide-react';
 
 const isStaticPreview = import.meta.env.VITE_STATIC_MODE === 'true';
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -19,75 +21,116 @@ function makeAvatar(color = '#f3cda1') {
   return group;
 }
 
+// A compact, hand-authored landscape. Coordinates are local, not real-world GIS data.
+const WORLD_RADIUS = 72;
+function terrainHeight(x, z) {
+  const r = Math.hypot(x, z);
+  const hills = 1.2 + 1.8 * Math.exp(-((x+29)**2+(z+28)**2)/400) + 2.5 * Math.exp(-((x-40)**2+(z-25)**2)/350);
+  const detail = .35*Math.sin(x*.12)*Math.cos(z*.11) + .15*Math.sin(x*.29+z*.18);
+  return Math.max(-1.8, (hills + detail) * Math.min(1, Math.max(0, (76-r)/12)) - Math.max(0,(r-70)*.18));
+}
 function makeScene(canvas, state) {
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#08071d'); scene.fog = new THREE.FogExp2('#100d2b', .012);
-  const camera = new THREE.PerspectiveCamera(50, 1, .1, 250); camera.position.set(0, 5, 10);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
-  scene.add(new THREE.HemisphereLight('#b9a7ff', '#14122d', 1.8));
-  const moonlight = new THREE.DirectionalLight('#b9c7ff', 2.5); moonlight.position.set(-10, 24, 6); scene.add(moonlight);
-  const portalLight = new THREE.PointLight('#59eeff', 35, 24); portalLight.position.set(0, 4, -8); scene.add(portalLight);
-  const violetLight = new THREE.PointLight('#b062ff', 35, 25); violetLight.position.set(8, 4, 3); scene.add(violetLight);
-  const basic = color => new THREE.MeshBasicMaterial({ color });
-  const stone = new THREE.MeshStandardMaterial({color:'#211c40',roughness:.8,metalness:.15});
-  const darkStone = new THREE.MeshStandardMaterial({color:'#100f26',roughness:.85});
-  const cyan = basic('#8cf9ff'), violet = basic('#c78aff');
-  // A star field and a luminous moon give the island a recognizable night horizon.
-  const starPositions = []; let seed=1824; const random=()=>{seed=(seed*16807)%2147483647; return (seed-1)/2147483646;};
-  for(let i=0;i<850;i++){ const angle=random()*Math.PI*2, height=4+random()*85, radius=45+random()*100; starPositions.push(Math.cos(angle)*radius,height,Math.sin(angle)*radius); }
-  const starGeometry=new THREE.BufferGeometry(); starGeometry.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
-  const stars=new THREE.Points(starGeometry,new THREE.PointsMaterial({color:'#d8d3ff',size:.2,transparent:true,opacity:.85})); scene.add(stars);
-  const moon=new THREE.Mesh(new THREE.SphereGeometry(5,32,24),basic('#c9c9ff')); moon.position.set(-48,38,-100); scene.add(moon);
-  const moonHalo=new THREE.Mesh(new THREE.RingGeometry(5.4,7.6,48),new THREE.MeshBasicMaterial({color:'#a99cfc',transparent:true,opacity:.12,side:THREE.DoubleSide})); moonHalo.position.copy(moon.position); moonHalo.lookAt(0,0,0); scene.add(moonHalo);
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({color:'#10102f',roughness:.28,metalness:.65})); ocean.rotation.x = -Math.PI / 2; ocean.position.y = -2.3; scene.add(ocean);
-  const island = new THREE.Mesh(new THREE.CylinderGeometry(14, 10, 2.6, 48), stone); island.position.y = -1.35; scene.add(island);
-  const islandEdge = new THREE.Mesh(new THREE.TorusGeometry(13.85,.045,8,96),violet); islandEdge.rotation.x=Math.PI/2; islandEdge.position.y=-.05; scene.add(islandEdge);
-  // Concentric inlays and stepping stones lead the visitor to the portal.
-  const plaza = new THREE.Mesh(new THREE.CircleGeometry(4,64),darkStone); plaza.rotation.x=-Math.PI/2; plaza.position.y=-.035; scene.add(plaza);
-  for(const r of [2.7,3.75]){const line=new THREE.Mesh(new THREE.TorusGeometry(r,.025,6,80),cyan);line.rotation.x=Math.PI/2;line.position.y=.005;scene.add(line);}
-  for(let i=0;i<5;i++){const step=new THREE.Mesh(new THREE.BoxGeometry(2.5,.06,.75),stone);step.position.set(0,.025,-4.1-i*1.05);scene.add(step); const edge=new THREE.Mesh(new THREE.BoxGeometry(2.5,.015,.025),cyan);edge.position.set(0,.065,-4.1-i*1.05+.37);scene.add(edge);}
-  const portalBase=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.6,.55,48),darkStone);portalBase.position.set(0,.27,-9.5);scene.add(portalBase);
-  const portalDisc=new THREE.Mesh(new THREE.CircleGeometry(2.25,64),new THREE.MeshBasicMaterial({color:'#53c5f2',transparent:true,opacity:.17,side:THREE.DoubleSide}));portalDisc.position.set(0,3.25,-9.7);scene.add(portalDisc);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, .10, 12, 100), cyan); ring.position.set(0, 3.25, -9.65); scene.add(ring);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.1, .035, 8, 100), violet); ring2.position.set(0, 3.25, -9.58); scene.add(ring2);
-  const outerRing=new THREE.Mesh(new THREE.TorusGeometry(2.65,.025,8,100),violet);outerRing.position.set(0,3.25,-9.68);scene.add(outerRing);
-  const trunkmat = new THREE.MeshStandardMaterial({color:'#302044',roughness:1});
-  const leafMaterials=['#935ac7','#d08ed6','#7447a8'].map(color=>new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.25,roughness:.9}));
-  for(let i=0;i<22;i++){
-    const a=i*2.399, r=7+(i%4)*1.45, x=Math.cos(a)*r,z=Math.sin(a)*r;
-    if(Math.abs(x)<3.5 && z < -5) continue;
-    if(i%4===0){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.6+(i%3)*.15,0),stone);rock.position.set(x,.2,z);rock.scale.y=.7;scene.add(rock);}
-    else {const tree=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.1,.19,1.6,7),trunkmat);trunk.position.y=.8;tree.add(trunk);
-      for(let j=0;j<3;j++){const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.65+(j%2)*.18,1),leafMaterials[(i+j)%3]);crown.position.set((j-1)*.45,1.7+(j%2)*.38,(j%2)*.2);crown.scale.set(1,.72,1);tree.add(crown);}tree.position.set(x,0,z);scene.add(tree);}
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#bbd1db'); scene.fog = new THREE.FogExp2('#bdd1dd', .004);
+  const camera = new THREE.PerspectiveCamera(52, 1, .1, 450);
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true}); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+  scene.add(new THREE.HemisphereLight('#e3efff','#4b5144',2));
+  const sun=new THREE.DirectionalLight('#fff0d4',2.4);sun.position.set(-50,80,-35);scene.add(sun);
+  const root=import.meta.env.BASE_URL+'assets/world/'; let disposed=false;
+  new RGBELoader().load(root+'sky.hdr', texture=>{if(disposed){texture.dispose();return;}texture.mapping=THREE.EquirectangularReflectionMapping;scene.background=texture;scene.environment=texture;});
+  const texLoader=new THREE.TextureLoader();
+  function groundTexture(name, color){const t=texLoader.load(root+name);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(42,42);if(color)t.colorSpace=THREE.SRGBColorSpace;return t;}
+  const diffuse=groundTexture('grass-diff.jpg',true), normal=groundTexture('grass-normal.jpg',false);
+  const geometry=new THREE.PlaneGeometry(180,180,180,180); geometry.rotateX(-Math.PI/2);
+  const pos=geometry.attributes.position, colors=[];const c=new THREE.Color();
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),r=Math.hypot(x,z);pos.setY(i,terrainHeight(x,z));c.set(r>65?'#c6b39b':r>57?'#aab59c':'#a6b69b');colors.push(c.r,c.g,c.b);}
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
+  const ground=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({map:diffuse,normalMap:normal,normalScale:new THREE.Vector2(.45,.45),vertexColors:true,roughness:1}));scene.add(ground);
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshStandardMaterial({color:'#508596',roughness:.22,metalness:.22,transparent:true,opacity:.92}));water.rotation.x=-Math.PI/2;water.position.y=-.35;scene.add(water);
+  // Reproducible placement makes every visitor see the same landscape.
+  let seed=12809;const random=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
+  const trunkMat=new THREE.MeshStandardMaterial({color:'#514335',roughness:1});
+  const leafMats=['#597154','#6c8058','#7d8c65','#4e6c53'].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+  const trunkGeo=new THREE.CylinderGeometry(.12,.28,1,7), leafGeo=new THREE.IcosahedronGeometry(1,2);
+  const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,130);const foliage=leafMats.map(m=>new THREE.InstancedMesh(leafGeo,m,400));
+  const dummy=new THREE.Object3D(), leafCounts=[0,0,0,0];let trees=0;const treeSpots=[];
+  for(let i=0;i<110;i++){
+    const a=random()*Math.PI*2,r=13+random()*51,x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(Math.abs(x)<4 && z<5 && z>-35)continue;
+    const y=terrainHeight(x,z),h=5+random()*4, canopy=1.4+random()*.8;treeSpots.push({x,y,z,h,rotation:random()*Math.PI*2});
+    dummy.position.set(x,y+h*.43,z);dummy.scale.set(1,h,1);dummy.rotation.set(0,random()*6.28,0);dummy.updateMatrix();trunks.setMatrixAt(trees++,dummy.matrix);
+    const variety=i%4;
+    for(let j=0;j<6;j++){dummy.position.set(x+(random()-.5)*canopy*1.8,y+h*.7+random()*canopy,z+(random()-.5)*canopy*1.8);dummy.scale.set(canopy*(.65+random()*.4),canopy*(.5+random()*.3),canopy*(.65+random()*.4));dummy.rotation.set(random(),random()*6,random());dummy.updateMatrix();foliage[variety].setMatrixAt(leafCounts[variety]++,dummy.matrix);}
+    if(trees>=75)break;
   }
-  // Lanterns make landmarks visible from the center of the island.
-  for(let i=0;i<8;i++){const a=i*Math.PI/4, x=Math.cos(a)*5.7,z=Math.sin(a)*5.7;const post=new THREE.Mesh(new THREE.CylinderGeometry(.07,.12,1.1,8),darkStone);post.position.set(x,.55,z);scene.add(post);const orb=new THREE.Mesh(new THREE.SphereGeometry(.16,12,8),i%2?cyan:violet);orb.position.set(x,1.15,z);scene.add(orb);}
-  for(let i=0;i<7;i++){const a=i*2.1, r=28+(i%3)*8;const floating=new THREE.Group();const base=new THREE.Mesh(new THREE.CylinderGeometry(2.5+i%3,1,2.4,7),stone);floating.add(base);const crown=new THREE.Mesh(new THREE.ConeGeometry(1.1,2.8,7),leafMaterials[i%3]);crown.position.y=2.3;floating.add(crown);floating.position.set(Math.cos(a)*r,2+(i%3)*3,Math.sin(a)*r);scene.add(floating);}
-  const firefliesGeometry=new THREE.BufferGeometry();const fireflyPositions=[];for(let i=0;i<120;i++){const a=random()*Math.PI*2,r=random()*14;fireflyPositions.push(Math.cos(a)*r,.4+random()*6,Math.sin(a)*r);}firefliesGeometry.setAttribute('position',new THREE.Float32BufferAttribute(fireflyPositions,3));const fireflies=new THREE.Points(firefliesGeometry,new THREE.PointsMaterial({color:'#a5edff',size:.13,transparent:true,opacity:.8}));scene.add(fireflies);
-  const local = makeAvatar(); scene.add(local);
-  const remote = new Map(); const keys = state.keys; let y = 0; let last = performance.now(); let lastSent = 0; let frame;
-  const resize = () => { const rect = canvas.getBoundingClientRect(); if (!rect.width || !rect.height) return; camera.aspect=rect.width/rect.height; camera.updateProjectionMatrix(); renderer.setSize(rect.width,rect.height,false); };
-  const observer = new ResizeObserver(resize); observer.observe(canvas); resize();
-  function tick(now) {
-    frame = requestAnimationFrame(tick); const dt = Math.min((now-last)/1000,.05); last=now;
-    const dx = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0);
-    const dz = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0);
-    if (dx || dz) { const length=Math.hypot(dx,dz); local.position.x=clamp(local.position.x+dx/length*dt*4,-24,24); local.position.z=clamp(local.position.z+dz/length*dt*4,-24,24); local.rotation.y=Math.atan2(dx,dz); }
-    if (!state.flying) { const distance=Math.hypot(local.position.x,local.position.z); if(distance>13.4){local.position.x*=13.4/distance;local.position.z*=13.4/distance;} }
-    y += ((state.flying ? 4 : 0) - y) * Math.min(dt * 2, 1); local.position.y=y;
-    camera.position.lerp(new THREE.Vector3(local.position.x, y+5.5, local.position.z+10), .035); camera.lookAt(local.position.x,y+1,local.position.z);
-    ring.rotation.z += dt*.07; ring2.rotation.z -= dt*.045; outerRing.rotation.z += dt*.025; fireflies.rotation.y += dt*.012; portalDisc.material.opacity=.14 + .04 * Math.sin(now*.0015);
-    for (const [id,p] of Object.entries(state.players)) { if(id === state.id) continue; if(!remote.has(id)) { const av=makeAvatar(p.color); av.position.set(p.x,p.y,p.z); scene.add(av); remote.set(id,av); } const av=remote.get(id); av.position.lerp(new THREE.Vector3(p.x,p.y,p.z),.1); }
-    for (const [id,av] of remote) if (!state.players[id]) { scene.remove(av); av.traverse(o=>{if(o.isMesh){o.geometry.dispose(); o.material.dispose();}}); remote.delete(id); }
-    if (now-lastSent > 100 && state.socket?.readyState === WebSocket.OPEN) { state.socket.send(JSON.stringify({type:'move',x:local.position.x,y:local.position.y,z:local.position.z})); lastSent=now; }
+  trunks.count=trees;scene.add(trunks);foliage.forEach((mesh,i)=>{mesh.count=leafCounts[i];scene.add(mesh);});
+  // Low-detail versions of Poly Haven's photogrammetry trees, instanced per material.
+  const assetTextures=new Set(); let treeTypesLoaded=0;
+  ['island_tree_01.glb','island_tree_02.glb'].forEach((file,type)=>{
+    new GLTFLoader().load(root+file,gltf=>{
+      if(disposed)return;gltf.scene.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(gltf.scene),height=bounds.max.y-bounds.min.y;
+      if(!Number.isFinite(height)||height<=0)return;
+      const spots=treeSpots.filter((_,i)=>i%2===type);
+      gltf.scene.traverse(o=>{if(!o.isMesh)return;const mat=o.material;for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap'])if(mat[key])assetTextures.add(mat[key]);
+        const instanced=new THREE.InstancedMesh(o.geometry,mat,spots.length);const transform=new THREE.Matrix4(),base=new THREE.Matrix4(),q=new THREE.Quaternion();
+        spots.forEach((spot,i)=>{const scale=spot.h/height;q.setFromAxisAngle(new THREE.Vector3(0,1,0),spot.rotation);base.compose(new THREE.Vector3(spot.x,spot.y-bounds.min.y*scale,spot.z),q,new THREE.Vector3(scale,scale,scale));transform.multiplyMatrices(base,o.matrixWorld);instanced.setMatrixAt(i,transform);});scene.add(instanced);
+      });
+      if(++treeTypesLoaded===2){trunks.visible=false;foliage.forEach(mesh=>mesh.visible=false);}
+    },undefined,()=>console.warn('Tree asset unavailable; using procedural foliage.'));
+  });
+
+  // Terrain rocks and architectural landmarks are symbolic, not religious sites.
+  const rockGeo=new THREE.DodecahedronGeometry(1,1),rockMat=new THREE.MeshStandardMaterial({color:'#858678',roughness:1});
+  const rocks=new THREE.InstancedMesh(rockGeo,rockMat,100);
+  for(let i=0;i<100;i++){const a=random()*6.28,r=18+random()*50,x=Math.cos(a)*r,z=Math.sin(a)*r;dummy.position.set(x,terrainHeight(x,z)+.15,z);dummy.scale.set(.3+random()*1.2,.2+random()*.6,.3+random());dummy.rotation.set(random(),random()*6,random());dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
+  const stoneMat=new THREE.MeshStandardMaterial({color:'#837f70',roughness:.88});
+  const plinth=new THREE.Mesh(new THREE.CylinderGeometry(5,5.3,.4,48),stoneMat);plinth.position.set(0,terrainHeight(0,0)+.13,0);scene.add(plinth);
+  const markerMat=new THREE.MeshStandardMaterial({color:'#77d1d0',emissive:'#3c8d94',emissiveIntensity:.4,metalness:.45,roughness:.3});
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(3.1,.14,12,96,Math.PI),markerMat);arch.position.set(0,terrainHeight(0,-26)+3,-26);scene.add(arch);
+  for(const side of [-1,1]){const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,3,12),stoneMat);pillar.position.set(side*3.1,terrainHeight(side*3.1,-26)+1.5,-26);scene.add(pillar);}
+  for(let i=0;i<11;i++){let z=-5-i*1.75;const step=new THREE.Mesh(new THREE.BoxGeometry(1.9,.12,1.15),stoneMat);step.position.set(0,terrainHeight(0,z)+.07,z);scene.add(step);}
+  const local=makeAvatar();scene.add(local);let mixer=null,actions={},currentAction=null;
+  new GLTFLoader().load(root+'survivor.glb',gltf=>{
+    if(disposed){gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});return;}
+    // Keep the simpler avatar available as a fallback until the model has loaded.
+    while(local.children.length){const child=local.children[0];local.remove(child);child.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}
+    const model=gltf.scene;
+    // Recolour the open mannequin for a calmer, human-like placeholder.
+    model.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position,colors=[];for(let i=0;i<p.count;i++){const y=p.getY(i),x=Math.abs(p.getX(i));const color=new THREE.Color(y>.65||x>.78?'#b68e79':y>-.1?'#526e72':'#323e52');colors.push(color.r,color.g,color.b);}o.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));o.material.color.set('#ffffff');o.material.vertexColors=true;o.material.roughness=.9;});
+    local.add(model);mixer=new THREE.AnimationMixer(model);
+    for(const clip of gltf.animations)if(['Idle_Loop','Walk_Loop','Jog_Fwd_Loop'].includes(clip.name))actions[clip.name]=mixer.clipAction(clip);
+    currentAction=actions.Idle_Loop;currentAction?.play();
+  },undefined,()=>console.warn('Avatar asset unavailable; using the fallback.'));
+  const remote=new Map(),keys=state.keys;let last=performance.now(),lastSent=0,lastPosition=0,frame;
+  let yaw=0, zoom=9, dragging=false,lastPointerX=0;
+  const pointerDown=e=>{if(e.button!==0)return;dragging=true;lastPointerX=e.clientX;canvas.setPointerCapture(e.pointerId);};
+  const pointerMove=e=>{if(dragging){yaw-=(e.clientX-lastPointerX)*.006;lastPointerX=e.clientX;}};
+  const pointerUp=()=>{dragging=false;};
+  const wheel=e=>{e.preventDefault();zoom=clamp(zoom+e.deltaY*.01,5,16);};
+  canvas.addEventListener('pointerdown',pointerDown);canvas.addEventListener('pointermove',pointerMove);canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',pointerUp);canvas.addEventListener('wheel',wheel,{passive:false});
+  const resize=()=>{const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;camera.aspect=rect.width/rect.height;camera.updateProjectionMatrix();renderer.setSize(rect.width,rect.height,false);};const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
+  const targetCamera=new THREE.Vector3(),lookTarget=new THREE.Vector3();
+  function tick(now){
+    frame=requestAnimationFrame(tick);const dt=Math.min((now-last)/1000,.05);last=now;
+    const dx=(keys.has('arrowright')||keys.has('d')?1:0)-(keys.has('arrowleft')||keys.has('a')?1:0);
+    const dz=(keys.has('arrowdown')||keys.has('s')?1:0)-(keys.has('arrowup')||keys.has('w')?1:0);
+    if(dx||dz){const len=Math.hypot(dx,dz),vx=(dx*Math.cos(yaw)+dz*Math.sin(yaw))/len,vz=(-dx*Math.sin(yaw)+dz*Math.cos(yaw))/len,speed=state.flying?10:4.6;local.position.x+=vx*dt*speed;local.position.z+=vz*dt*speed;local.rotation.y=Math.atan2(vx,vz);}
+    const distance=Math.hypot(local.position.x,local.position.z);if(distance>WORLD_RADIUS){local.position.x*=WORLD_RADIUS/distance;local.position.z*=WORLD_RADIUS/distance;}
+    const groundY=terrainHeight(local.position.x,local.position.z)+(Math.hypot(local.position.x,local.position.z)<5?.36:0);const destY=groundY+(state.flying?7:0);local.position.y+=(destY-local.position.y)*Math.min(dt*5,1);
+    targetCamera.set(local.position.x+Math.sin(yaw)*zoom,local.position.y+zoom*.5,local.position.z+Math.cos(yaw)*zoom);camera.position.lerp(targetCamera,Math.min(dt*5,1));lookTarget.set(local.position.x,local.position.y+1.2,local.position.z);camera.lookAt(lookTarget);
+    if(mixer){mixer.update(dt);const next=actions[dx||dz?'Walk_Loop':'Idle_Loop'];if(next&&next!==currentAction){next.reset().fadeIn(.2).play();currentAction?.fadeOut(.2);currentAction=next;}}
+    for(const [id,p] of Object.entries(state.players)){if(id===state.id)continue;if(!remote.has(id)){const av=makeAvatar(p.color);av.position.set(p.x,p.y,p.z);scene.add(av);remote.set(id,av);}remote.get(id).position.lerp(new THREE.Vector3(p.x,p.y,p.z),.1);}
+    for(const [id,av] of remote)if(!state.players[id]){scene.remove(av);av.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});remote.delete(id);}
+    if(now-lastSent>100&&state.socket?.readyState===WebSocket.OPEN){state.socket.send(JSON.stringify({type:'move',x:local.position.x,y:local.position.y,z:local.position.z}));lastSent=now;}
+    if(now-lastPosition>250){state.onPosition?.({x:local.position.x,z:local.position.z});lastPosition=now;}
     renderer.render(scene,camera);
   }
   frame=requestAnimationFrame(tick);
-  return () => { cancelAnimationFrame(frame); observer.disconnect(); scene.traverse(o=>{if(o.isMesh || o.isPoints){o.geometry.dispose(); if(Array.isArray(o.material)) o.material.forEach(m=>m.dispose()); else o.material.dispose();}}); renderer.dispose(); };
+  return ()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',wheel);scene.traverse(o=>{if(o.isMesh||o.isPoints){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});diffuse.dispose();normal.dispose();assetTextures.forEach(t=>t.dispose());scene.background?.dispose?.();renderer.dispose();};
 }
 
 export default function World({ name, onExit }) {
   const canvasRef=useRef(null); const state=useRef({keys:new Set(), flying:false, players:{}, id:null, socket:null});
+  const [mapOpen,setMapOpen]=useState(false); const [position,setPosition]=useState({x:0,z:0}); state.current.onPosition=setPosition;
   const [online,setOnline]=useState(false); const [count,setCount]=useState(0); const [flying,setFlying]=useState(false); const [chatOpen,setChatOpen]=useState(false); const [messages,setMessages]=useState([]); const [text,setText]=useState(''); const [graphicsError,setGraphicsError]=useState(false);
   useEffect(() => {
     const s=state.current; let dispose=()=>{};
@@ -117,12 +160,14 @@ export default function World({ name, onExit }) {
   const send=e=>{e.preventDefault(); const value=text.trim(); if(!value || state.current.socket?.readyState!==WebSocket.OPEN)return; state.current.socket.send(JSON.stringify({type:'chat',text:value})); setText('');};
   return <div className="world-screen" dir="rtl"><canvas ref={canvasRef} className="world-canvas" aria-label="عالم رُوح ثلاثي الأبعاد"/>
     {graphicsError && <div className="graphics-error">المتصفح لم يتمكن من تشغيل العالم ثلاثي الأبعاد. جرّب متصفحًا أو جهازًا آخر.</div>}
-    <div className="world-top"><button className="world-brand" onClick={onExit}><span className="brand-mark"><Sparkles size={19}/></span><span>رُوح<small>ROOH WORLD</small></span></button><div className="world-top-center"><span className="world-live-dot"/> الجزيرة الأولى <span className="world-beta">تجربة أولية</span></div><button className="exit-button" onClick={onExit}><LogOut size={16}/> <span>مغادرة العالم</span></button></div>
-    <div className="world-welcome"><span className="world-overline">مَكَانٌ لِتَكُونَ أَنْتَ</span><h1>أهلًا، {name} <span>✦</span></h1><p>هذه بداية عالم رُوح. خذ وقتك، واستكشف.</p><div className="connection"><span className={online?'connection-dot':'connection-dot offline'}/>{isStaticPreview ? 'تجربة فردية · اللقاء قريبًا' : online ? `متصل · ${count} في العالم` : 'غير متصل · تحقق من السيرفر'}</div></div>
-    <div className="world-hint"><Compass size={17}/><span>استخدم الأسهم أو WASD للتحرك، والمسافة للطيران</span></div>
+    <div className="world-top"><button className="world-brand" onClick={onExit}><span className="brand-mark"><Sparkles size={19}/></span><span>رُوح<small>ROOH WORLD</small></span></button><div className="world-top-center"><span className="world-live-dot"/> وادي البداية <span className="world-beta">تجربة أولية</span></div><button className="exit-button" onClick={onExit}><LogOut size={16}/> <span>مغادرة العالم</span></button></div>
+    <div className="world-welcome"><span className="world-overline">مَكَانٌ لِتَكُونَ أَنْتَ</span><h1>أهلًا، {name} <span>✦</span></h1><p>أرض جديدة تنتظرك. امشِ، حلّق، واستكشف.</p><div className="connection"><span className={online?'connection-dot':'connection-dot offline'}/>{isStaticPreview ? 'تجربة فردية · اللقاء قريبًا' : online ? `متصل · ${count} في العالم` : 'غير متصل · تحقق من السيرفر'}</div></div>
+    <div className="world-hint"><Compass size={17}/><span>الأسهم أو WASD للحركة · المسافة للطيران · اسحب لتدوير الكاميرا</span></div>
     <div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup',ArrowUp,'تحرك للأمام')}<div/>{moveButton('arrowleft',ArrowLeft,'تحرك لليسار')}{moveButton('arrowdown',ArrowDown,'تحرك للخلف')}{moveButton('arrowright',ArrowRight,'تحرك لليمين')}</div><button className={`fly-button ${flying?'flying':''}`} onClick={toggleFly}>{flying?<Footprints size={19}/>:<Wind size={19}/>}<span>{flying?'الهبوط':'طيران'}</span></button></div>
+    <button className="world-map-button" onClick={()=>setMapOpen(!mapOpen)} aria-expanded={mapOpen}><MapIcon size={18}/> خريطة الوادي</button>
+    {mapOpen && <div className="world-map-panel"><div className="world-map-head"><div><strong>وادي البداية</strong><small>منطقة خيالية قابلة للاستكشاف</small></div><button onClick={()=>setMapOpen(false)} aria-label="إغلاق الخريطة"><X size={18}/></button></div><div className="world-map-art"><div className="map-land"><span className="map-label">وَادِي الْبِدَايَة</span><span className="map-arch">✧</span><span className="map-you" style={{left:`${50+position.x/144*86}%`,top:`${50+position.z/144*86}%`}} title="موقعك"/></div></div><p>النقطة المضيئة هي موقعك · الخريطة رمزية وليست خريطة الأرض.</p></div>}
     {!isStaticPreview && <div className="world-actions"><button onClick={()=>setChatOpen(!chatOpen)} aria-label="المحادثة"><MessageCircle size={20}/><span>المحادثة</span></button><div className="people-indicator"><Users size={18}/><span>{count}</span></div></div>}
     {chatOpen && <div className="chat-panel"><div className="chat-heading"><div><strong>حديث العالم</strong><small>الرسائل مؤقتة ومرئية للجميع</small></div><button onClick={()=>setChatOpen(false)} aria-label="إغلاق المحادثة"><X size={18}/></button></div><div className="chat-messages">{messages.length===0?<p className="chat-empty">ابدأ حديثًا لطيفًا مع الموجودين. لا تشارك بيانات شخصية.</p>:messages.map((m,i)=><div className="chat-message" key={i}><strong>{m.name}</strong><p>{m.text}</p></div>)}</div><form className="chat-form" onSubmit={send}><input maxLength="160" value={text} onChange={e=>setText(e.target.value)} placeholder="اكتب رسالة..." aria-label="رسالتك"/><button type="submit" disabled={!online} aria-label="إرسال"><Send size={17}/></button></form></div>}
-    <div className="world-disclaimer">شخصيات رمزية وتجربة أولية · ليست تجسيدًا حقيقيًا من صورة</div>
+    <div className="world-disclaimer">وادي خيالي وتجربة أولية · الشخصية لا تمثّل صورتك الحقيقية</div>
   </div>;
 }

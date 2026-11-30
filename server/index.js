@@ -58,7 +58,7 @@ export function createApp() {
         if (![msg.x, msg.y, msg.z].every(n => typeof n === 'number' && Number.isFinite(n))) return;
         lastMove = now;
         const p = players.get(id);
-        p.x = clamp(msg.x, -24, 24); p.y = clamp(msg.y, 0, 12); p.z = clamp(msg.z, -24, 24);
+        p.x = clamp(msg.x, -72, 72); p.y = clamp(msg.y, 0, 20); p.z = clamp(msg.z, -72, 72);
         broadcast({ type: 'move', id, x: p.x, y: p.y, z: p.z }, ws);
       } else if (msg.type === 'chat' && joined && now - lastChat >= 1500) {
         const text = typeof msg.text === 'string' ? msg.text.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 160) : '';
