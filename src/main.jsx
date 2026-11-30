@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowLeft, ArrowUpLeft, Compass, Feather, Globe2, Heart, Menu, MoonStar, MoveUpRight, Sparkles, UsersRound, Wind, X } from 'lucide-react';
 const World = lazy(() => import('./world.jsx'));
+const RealWorld = lazy(() => import('./real-world.jsx'));
 const EarthExplorer = lazy(() => import('./earth.jsx'));
 const SKIN_COLORS = ['#e8bda2', '#b68e79', '#825d4e', '#543b31'];
 const OUTFIT_COLORS = ['#526e72', '#635380', '#326b73', '#925d56'];
@@ -18,6 +19,7 @@ function Brand({ onClick }) { return <button className="brand" onClick={onClick}
 
 function App() {
   const [world, setWorld] = useState(false);
+  const [destination, setDestination] = useState(null);
   const [menu, setMenu] = useState(false);
   const [join, setJoin] = useState(false);
   const [name, setName] = useState('');
@@ -25,7 +27,8 @@ function App() {
   const [earth, setEarth] = useState(false);
   const enter = (e) => { e?.preventDefault(); setJoin(false); setWorld(true); };
   const closeMenu = () => setMenu(false);
-  if (world) return <Suspense fallback={<div className="loading-world">لحظة واحدة... عالم رُوح يستعد لك ✦</div>}><World name={name.trim() || 'زائر'} appearance={appearance} onExit={() => setWorld(false)} /></Suspense>;
+  if (world && destination) return <Suspense fallback={<div className="loading-world">جارٍ تجهيز المكان…</div>}><RealWorld destination={destination} appearance={appearance} onExit={() => setDestination(null)} onTravel={setDestination}/></Suspense>;
+  if (world) return <Suspense fallback={<div className="loading-world">لحظة واحدة... عالم رُوح يستعد لك ✦</div>}><World name={name.trim() || 'زائر'} appearance={appearance} onTravel={setDestination} onExit={() => setWorld(false)} /></Suspense>;
   return <div className="app-shell">
     <div className="hero-wrap" id="top">
       <header className="header container">
@@ -70,7 +73,7 @@ function App() {
     <section className="invitation"><div className="container invitation-inner"><div className="invitation-star">✳</div><div><span className="small-gold">خُطْوَةٌ وَاحِدَةٌ تَفْصِلُكَ</span><h2>مستعد تبدأ حكايتك؟</h2><p>عالم جديد، وبداية جديدة. تعال كما أنت.</p></div><button className="primary-button" onClick={() => setJoin(true)}>ادخل عالم رُوح <ArrowLeft size={18}/></button></div></section>
     <footer className="footer"><div className="container footer-inner"><Brand onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}/><p>عالم افتراضي رمزي، ومساحة تتسع للجميع.</p><span>صُنِعَ بِهُدُوءٍ <Heart size={13}/></span></div></footer>
     {join && <div className="modal-backdrop" onClick={() => setJoin(false)}><div className="join-modal" role="dialog" aria-modal="true" aria-labelledby="join-title" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setJoin(false)} aria-label="إغلاق"><X size={20}/></button><span className="join-icon"><Sparkles size={24}/></span><span className="small-gold">أَهْلًا بِكَ فِي رُوح</span><h2 id="join-title">كيف نناديك؟</h2><p>{isStaticPreview ? 'اختر اسمًا لنفسك في التجربة الفردية.' : 'اختر اسمًا تظهر به للآخرين في التجربة الأولية.'}</p><form onSubmit={enter}><label htmlFor="visitor-name">اسمك في العالم</label><input autoFocus id="visitor-name" maxLength="20" placeholder="اكتب اسمك أو ادخل كزائر" value={name} onChange={e => setName(e.target.value)}/><div className="appearance-options"><fieldset><legend>لون البشرة</legend><div className="color-options">{SKIN_COLORS.map((color, i) => <button key={color} type="button" className={`color-choice ${appearance.skin === color ? 'chosen' : ''}`} style={{background:color}} onClick={() => setAppearance(current => ({...current, skin:color}))} aria-label={`لون البشرة ${i+1}`} aria-pressed={appearance.skin === color}/>)}</div></fieldset><fieldset><legend>لون الملابس</legend><div className="color-options">{OUTFIT_COLORS.map((color, i) => <button key={color} type="button" className={`color-choice ${appearance.outfit === color ? 'chosen' : ''}`} style={{background:color}} onClick={() => setAppearance(current => ({...current, outfit:color}))} aria-label={`لون الملابس ${i+1}`} aria-pressed={appearance.outfit === color}/>)}</div></fieldset></div><p className="appearance-note">تخصيص أولي للألوان فقط، وليس إنشاء شخصية من صورتك. الاختيارات لهذه الجلسة وتظهر لك فقط.</p><p className="privacy-note">{isStaticPreview ? 'هذه نسخة فردية مؤقتًا. الاسم يبقى في جلستك فقط، والتواصل مع الآخرين يحتاج ربط السيرفر لاحقًا.' : 'الاسم والحركة والرسائل ظاهرة للموجودين في نفس العالم، ولا تُحفظ بعد انتهاء الجلسة. لا تشارك بيانات شخصية.'}</p><button className="primary-button full" type="submit">ادخل التجربة <ArrowLeft size={17}/></button></form></div></div>}
-    {earth && <Suspense fallback={<div className="earth-loading">جارٍ تجهيز مستكشف الأرض…</div>}><EarthExplorer onClose={() => setEarth(false)}/></Suspense>}
+    {earth && <Suspense fallback={<div className="earth-loading">جارٍ تجهيز مستكشف الأرض…</div>}><EarthExplorer onClose={() => setEarth(false)} onTravel={place => {setEarth(false);setDestination(place);setWorld(true);}}/></Suspense>}
   </div>;
 }
 

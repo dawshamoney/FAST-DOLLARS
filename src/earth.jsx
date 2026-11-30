@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Globe2, MapPin, X, Navigation, RotateCw } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
-// These are map viewpoints, not playable destinations in the 3D world.
+// Starting points for the map; the geographic scene depends on external data availability.
 const PLACES = [
   { name: 'الإسكندرية', country: 'مصر', lat: 31.2001, lng: 29.9187 },
   { name: 'القاهرة', country: 'مصر', lat: 30.0444, lng: 31.2357 },
@@ -12,7 +12,7 @@ const PLACES = [
   { name: 'ريو دي جانيرو', country: 'البرازيل', lat: -22.9068, lng: -43.1729 },
 ];
 
-function MapView() {
+function MapView({ onTravel }) {
   const container = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
@@ -43,7 +43,7 @@ function MapView() {
         map.on('click', e => {
           if (markerRef.current) map.removeLayer(markerRef.current);
           markerRef.current = L.circleMarker(e.latlng, { radius: 7, color: '#f8ffff', weight: 2, fillColor: '#53dce8', fillOpacity: 1 }).addTo(map);
-          setSelected({ name: 'نقطة اخترتها', lat: e.latlng.lat, lng: e.latlng.lng });
+          setSelected({ name: 'المكان الذي اخترته', lat: Math.max(-85, Math.min(85, e.latlng.lat)), lng: ((e.latlng.lng + 180) % 360 + 360) % 360 - 180 });
         });
         observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
         observer.observe(container.current);
@@ -68,7 +68,7 @@ function MapView() {
     <aside className="earth-sidebar">
       <div className="earth-sidebar-heading"><span>استكشف الكوكب</span><h3>من أين تبدأ؟</h3><p>اختر مدينة، أو حرّك الخريطة واضغط على أي مكان.</p></div>
       <div className="earth-places">{PLACES.map(place => <button key={place.name} onClick={() => go(place)} disabled={!ready} className={selected?.name === place.name ? 'selected' : ''}><MapPin size={17}/><span><strong>{place.name}</strong><small>{place.country}</small></span><Navigation size={14}/></button>)}</div>
-      {selected && <div className="earth-coordinates"><span>المكان المحدد</span><strong>{selected.name}</strong><small dir="ltr">{selected.lat.toFixed(4)}°, {selected.lng.toFixed(4)}°</small></div>}
+      {selected && <div className="earth-coordinates"><span>المكان المحدد</span><strong>{selected.name}</strong><small dir="ltr">{selected.lat.toFixed(4)}°, {selected.lng.toFixed(4)}°</small><button className="earth-travel" onClick={() => onTravel(selected)}>اذهب للمنطقة ثلاثية الأبعاد <Navigation size={15}/></button></div>}
     </aside>
     <div className="earth-map-wrap">
       <div className="earth-map" ref={container} aria-label="خريطة الأرض التفاعلية" />
@@ -78,14 +78,14 @@ function MapView() {
   </div>;
 }
 
-export default function EarthExplorer({ onClose }) {
+export default function EarthExplorer({ onClose, onTravel }) {
   const [consent, setConsent] = useState(false);
   useEffect(() => { const key = e => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [onClose]);
   return <div className="earth-overlay" role="dialog" aria-modal="true" aria-labelledby="earth-title">
     <div className="earth-shell">
       <header className="earth-header"><div className="earth-heading"><span className="earth-icon"><Globe2 size={22}/></span><div><span>ROOH / EARTH EXPLORER</span><h2 id="earth-title">خريطة الأرض</h2></div></div><button className="earth-close" onClick={onClose} aria-label="إغلاق خريطة الأرض"><X size={20}/></button></header>
-      <div className="earth-notice"><strong>خريطة حقيقية ثنائية الأبعاد للاستكشاف فقط.</strong> الأماكن ليست قابلة للزيارة بالشخصية داخل العالم ثلاثي الأبعاد بعد.</div>
-      {!consent ? <div className="earth-consent"><Globe2 size={42}/><span>نافذة على العالم</span><h3>استكشف أماكن حقيقية</h3><p>عند فتح الخريطة يتصل متصفحك بخوادم OpenStreetMap لتحميل الصور، وقد يرى المزوّد عنوان الإنترنت الخاص بك وعنوان الموقع. لا نطلب موقعك الجغرافي.</p><button className="primary-button" onClick={() => setConsent(true)} autoFocus>افتح الخريطة <Navigation size={17}/></button><small>الخدمة خارجية وتوافرها غير مضمون. لا توجد خرائط دون اتصال.</small></div> : <MapView/>}
+      <div className="earth-notice"><strong>اختر مكانًا وحاول زيارته ثلاثي الأبعاد.</strong> المباني والطرق تُولّد من بيانات خرائط وقد لا تطابق الواقع أو تتوفر لكل مكان.</div>
+      {!consent ? <div className="earth-consent"><Globe2 size={42}/><span>نافذة على العالم</span><h3>استكشف أماكن حقيقية</h3><p>عند فتح الخريطة يتصل متصفحك بخوادم OpenStreetMap لتحميل الصور، وقد يرى المزوّد عنوان الإنترنت الخاص بك وعنوان الموقع. عند الذهاب إلى منطقة تُطلب بيانات من OpenFreeMap وAWS للتضاريس. لا نطلب موقعك الجغرافي.</p><button className="primary-button" onClick={() => setConsent(true)} autoFocus>افتح الخريطة <Navigation size={17}/></button><small>الخدمة خارجية وتوافرها غير مضمون. لا توجد خرائط دون اتصال.</small></div> : <MapView onTravel={onTravel}/>}
     </div>
   </div>;
 }
