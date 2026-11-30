@@ -11,6 +11,7 @@ permissions:
   pages: write
   id-token: write
   statuses: write
+  checks: write
 
 concurrency:
   group: pages
@@ -50,6 +51,16 @@ jobs:
           if [ "$OUTCOME" = success ]; then state=success; fi
           description="$(cat map-diagnostic/result.txt 2>/dev/null || echo 'Browser diagnostic did not complete')"
           gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state="$state" -f context="Live map browser diagnostic" -f description="${description:0:140}"
+      - name: Publish a compact visual diagnostic
+        if: steps.live_map.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          node -e 'const fs=require("fs");const image=fs.readFileSync("map-diagnostic/thumbnail.jpg").toString("base64");if(image.length>60000)throw Error("Thumbnail too large");fs.writeFileSync("map-diagnostic/check.json",JSON.stringify({name:"Live map visual diagnostic",head_sha:process.env.SHA,status:"completed",conclusion:"success",output:{title:"Fixed Alexandria map sample",summary:"Thumbnail for visual inspection; full screenshot is in workflow artifacts.\n<!-- image-base64:"+image+" -->"}}))'
+          gh api -X POST "repos/$REPO/check-runs" --input map-diagnostic/check.json > /dev/null
       - name: Upload live diagnostic screenshot
         if: always() && steps.live_map.outcome != 'skipped'
         uses: actions/upload-artifact@v4

@@ -35,6 +35,8 @@ try {
   await page.getByRole('button', {name:'الهبوط'}).click();
   await page.keyboard.down('w'); await page.waitForTimeout(800); await page.keyboard.up('w');
   await page.screenshot({path:'map-diagnostic/alexandria.png', timeout:45000});
+  await page.setViewportSize({width:480,height:350});
+  await page.screenshot({path:'map-diagnostic/thumbnail.jpg', type:'jpeg', quality:25, timeout:45000});
   if (errors.length) throw new Error('Browser errors: ' + errors.join('; '));
   summary = 'Live browser OK: ' + info.replace(/\s+/g, ' ').slice(-90);
   console.log(summary);
