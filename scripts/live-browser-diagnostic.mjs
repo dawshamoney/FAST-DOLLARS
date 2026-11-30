@@ -48,7 +48,9 @@ try {
   await page.waitForTimeout(1000);
   const after = await page.locator('.city-map-bottom b').innerText();
   if (before === after) throw new Error('3D city map did not pan');
-  await page.screenshot({path:'map-diagnostic/alexandria-city-map.png', timeout:45000});
+  const screenshot = await page.screenshot({path:'map-diagnostic/alexandria-city-map.png', timeout:45000});
+  const thumbnail = await page.evaluate(async data => { const img = new Image(); img.src = 'data:image/png;base64,' + data; await img.decode(); const canvas = document.createElement('canvas'); canvas.width=480; canvas.height=350; canvas.getContext('2d').drawImage(img,0,0,480,350); return canvas.toDataURL('image/jpeg',.4).split(',')[1]; }, screenshot.toString('base64'));
+  await writeFile('map-diagnostic/thumbnail.jpg', Buffer.from(thumbnail,'base64'));
   await page.getByRole('button',{name:'إغلاق استعراض المدينة'}).click();
   if (!await page.locator('.real-info').count()) throw new Error('Could not return to walk mode');
   if (errors.length) throw new Error('Browser errors: ' + errors.join('; '));
