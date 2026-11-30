@@ -52,3 +52,4 @@
 @media(max-height:500px){.real-touch-hint{display:none}}
 .city-map-screen .city-map-canvas{position:absolute;inset:0;width:100%;height:100%}
 .city-map-screen .maplibregl-ctrl-attrib{background:#fffffff2!important;color:#111!important}.city-map-screen .maplibregl-ctrl-attrib a{color:#07546b!important}
+.app-error{min-height:100svh;display:grid;place-items:center;padding:24px;background:#08051b;color:#f4f1ff;text-align:center}.app-error>div{max-width:460px;background:#17102b;border:1px solid #b49de854;border-radius:10px;padding:30px}.app-error span{color:#aaf5ff;font-size:14px}.app-error h1{font-size:28px;margin:10px 0}.app-error p{line-height:1.9;color:#d2cadd}.app-error button,.app-error a{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;margin:18px 4px 0;border-radius:4px;font-weight:700}.app-error button{border:0;color:#11132b;background:#aaf1f7}.app-error a{border:1px solid #b49de880;color:#fff}

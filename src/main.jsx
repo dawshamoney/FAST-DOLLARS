@@ -1,5 +1,7 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import ErrorBoundary from './error-boundary.jsx';
+import { installChunkRecovery } from './recovery.js';
 import { ArrowDown, ArrowLeft, ArrowUpLeft, Compass, Feather, Globe2, Heart, Menu, MoonStar, MoveUpRight, Sparkles, UsersRound, Wind, X } from 'lucide-react';
 const World = lazy(() => import('./world.jsx'));
 const RealWorld = lazy(() => import('./real-world.jsx'));
@@ -77,4 +79,5 @@ function App() {
   </div>;
 }
 
-createRoot(document.getElementById('root')).render(<App/>);
+installChunkRecovery();
+createRoot(document.getElementById('root')).render(<ErrorBoundary><App/></ErrorBoundary>);

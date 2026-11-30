@@ -35,6 +35,8 @@ jobs:
       - name: Install browser diagnostic dependency
         continue-on-error: true
         run: npm install --no-save --package-lock=false playwright-core
+      - name: Check production startup and recovery
+        run: node scripts/browser-recovery-diagnostic.mjs
       - name: Try live Alexandria in a real browser
         id: live_map
         continue-on-error: true
