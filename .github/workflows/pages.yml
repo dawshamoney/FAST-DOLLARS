@@ -30,6 +30,18 @@ jobs:
         env:
           GITHUB_PAGES: 'true'
           VITE_STATIC_MODE: 'true'
+      # One fixed public location, for validating against live data; an outage must not block deployment.
+      - name: Capture small geographic diagnostic sample
+        id: map_diagnostic
+        continue-on-error: true
+        run: node scripts/capture-map-sample.mjs
+      - name: Upload geographic diagnostic
+        if: steps.map_diagnostic.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: map-diagnostic
+          path: map-diagnostic/
+          retention-days: 1
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
