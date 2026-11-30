@@ -73,7 +73,11 @@ function renderCity(canvas, data, state, appearance) {
     }
     const targetY = data.ground(local.position.x, -local.position.z) + (state.flying ? state.altitude : 0);
     local.position.y += (targetY - local.position.y) * Math.min(dt * 5, 1);
-    cameraTarget.set(local.position.x + Math.sin(yaw) * Math.cos(pitch) * distance, local.position.y + 1.4 + Math.sin(pitch) * distance, local.position.z + Math.cos(yaw) * Math.cos(pitch) * distance); camera.position.lerp(cameraTarget, Math.min(dt * 5, 1)); camera.lookAt(local.position.x, local.position.y + 1.4, local.position.z);
+    const dirX = Math.sin(yaw) * Math.cos(pitch), dirY = Math.sin(pitch), dirZ = Math.cos(yaw) * Math.cos(pitch);
+    const safeDistance = navigation.cameraDistance(local.position.x, local.position.z, local.position.y + 1.4, dirX, dirY, dirZ, distance, data.ground);
+    cameraTarget.set(local.position.x + dirX * safeDistance, local.position.y + 1.4 + dirY * safeDistance, local.position.z + dirZ * safeDistance);
+    camera.position.copy(cameraTarget); camera.lookAt(local.position.x, local.position.y + 1.4, local.position.z);
+    local.visible = safeDistance > 1.5;
     if (mixer) { mixer.update(dt); const next = dx || dz ? walk : idle; if (next && next !== current) { next.reset().fadeIn(.2).play(); current?.fadeOut(.2); current = next; } }
     renderer.render(scene, camera);
   }

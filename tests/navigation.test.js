@@ -27,3 +27,9 @@ test('bridges are walkable over water and enclosed courtyards remain open', () =
   assert.equal(n.blocked(32.1,0), true);
   assert.notEqual(n.nearestFree(35,4), null);
 });
+
+test('third-person camera stops before a building and can see over low walls', () => {
+  const n = make({ buildings:[rectangle(2,-5,3,5,{height:10})] });
+  assert.ok(n.cameraDistance(0,0,1.4,1,0,0,8,()=>0) < 2);
+  assert.equal(n.cameraDistance(0,0,12,1,0,0,8,()=>0), 8);
+});

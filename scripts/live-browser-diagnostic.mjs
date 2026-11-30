@@ -34,9 +34,14 @@ try {
   if (!await page.getByRole('button',{name:'الهبوط'}).count()) throw new Error('Flight control did not switch');
   await page.getByRole('button', {name:'الهبوط'}).click();
   await page.keyboard.down('w'); await page.waitForTimeout(800); await page.keyboard.up('w');
-  await page.screenshot({path:'map-diagnostic/alexandria.png', timeout:45000});
-  await page.setViewportSize({width:480,height:350});
-  await page.screenshot({path:'map-diagnostic/thumbnail.jpg', type:'jpeg', quality:25, timeout:45000});
+  const screenshot = await page.screenshot({path:'map-diagnostic/alexandria.png', timeout:45000});
+  const thumbnail = await page.evaluate(async data => {
+    const image = new Image(); image.src = 'data:image/png;base64,' + data; await image.decode();
+    const canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 350;
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', .3).split(',')[1];
+  }, screenshot.toString('base64'));
+  await writeFile('map-diagnostic/thumbnail.jpg', Buffer.from(thumbnail, 'base64'));
   if (errors.length) throw new Error('Browser errors: ' + errors.join('; '));
   summary = 'Live browser OK: ' + info.replace(/\s+/g, ' ').slice(-90);
   console.log(summary);

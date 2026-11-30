@@ -55,5 +55,14 @@ export function createNavigation({ buildings, water, roads, proj, radius }) {
     }
     return null;
   }
-  return { blocked, move, nearestFree };
+  // Walk the view ray from the character toward the camera, stopping before a wall.
+  function cameraDistance(x, z, headY, dirX, dirY, dirZ, wanted, ground) {
+    for (let d = .4; d <= wanted; d += .25) {
+      const cx = x + dirX * d, cz = z + dirZ * d;
+      const height = headY + dirY * d - ground(cx, -cz);
+      if (blocked(cx, cz, height, true)) return Math.max(.4, d - .4);
+    }
+    return wanted;
+  }
+  return { blocked, move, nearestFree, cameraDistance };
 }
