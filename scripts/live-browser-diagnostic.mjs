@@ -22,22 +22,37 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('http://127.0.0.1:4177/FAST-DOLLARS/');
-  await page.getByRole('button', {name:'استكشف خريطة الأرض'}).click();
-  await page.getByRole('button', {name:'افتح الخريطة'}).click();
-  await page.getByRole('button', {name:/^الإسكندرية/}).click({timeout:20000});
-  await page.getByRole('button', {name:'اذهب للمنطقة ثلاثية الأبعاد'}).click();
+  await page.getByRole('button', {name:'استكشف الإسكندرية'}).click();
+  await page.getByRole('button', {name:'اذهب لكورنيش الإسكندرية'}).click();
   await Promise.race([page.locator('.real-info').waitFor({timeout:90000}), page.getByRole('alert').waitFor({timeout:90000})]);
   const failure = page.getByRole('alert');
   if (await failure.count()) throw new Error('Map unavailable: ' + await failure.innerText());
   const info = await page.locator('.real-info').innerText();
+  const avatar = page.locator('.world-canvas');
+  await page.waitForFunction(() => !!document.querySelector('.world-canvas')?.dataset.position);
+  let moved = false;
+  for (const key of ['w','a','s','d']) {
+    const before = await avatar.getAttribute('data-position');
+    await page.keyboard.down(key); await page.waitForTimeout(1100); await page.keyboard.up(key); await page.waitForTimeout(300);
+    if (await avatar.getAttribute('data-position') !== before) { moved = true; break; }
+  }
+  if (!moved) throw new Error('Character did not change position in any direction');
   await page.getByRole('button', {name:'طيران'}).click();
   if (!await page.getByRole('button',{name:'الهبوط'}).count()) throw new Error('Flight control did not switch');
   await page.getByRole('button', {name:'الهبوط'}).click();
-  await page.keyboard.down('w'); await page.waitForTimeout(800); await page.keyboard.up('w');
-  await page.getByRole('button', {name:'قرّب الكاميرا'}).click();
-  await page.screenshot({path:'map-diagnostic/alexandria.png', timeout:45000});
+  await page.getByRole('button', {name:'استعرض المدينة ثلاثي الأبعاد'}).click();
+  await page.locator('.maplibregl-canvas').waitFor({timeout:30000});
+  await page.waitForFunction(() => Number(document.querySelector('.maplibregl-canvas')?.dataset.buildings) > 0, null, {timeout:60000});
+  const before = await page.locator('.city-map-bottom b').innerText();
+  await page.mouse.move(460,340); await page.mouse.down(); await page.mouse.move(580,350,{steps:12}); await page.mouse.up();
+  await page.waitForTimeout(1000);
+  const after = await page.locator('.city-map-bottom b').innerText();
+  if (before === after) throw new Error('3D city map did not pan');
+  await page.screenshot({path:'map-diagnostic/alexandria-city-map.png', timeout:45000});
+  await page.getByRole('button',{name:'إغلاق استعراض المدينة'}).click();
+  if (!await page.locator('.real-info').count()) throw new Error('Could not return to walk mode');
   if (errors.length) throw new Error('Browser errors: ' + errors.join('; '));
-  summary = 'Live browser OK: ' + info.replace(/\s+/g, ' ').slice(-90);
+  summary = 'Live walk + 3D map pan OK: ' + info.replace(/\s+/g, ' ').slice(-70);
   console.log(summary);
 } catch (error) {
   summary = 'Live browser FAILED: ' + String(error.message).replace(/\s+/g, ' ').slice(0,95);

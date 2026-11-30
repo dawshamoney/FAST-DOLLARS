@@ -9,6 +9,7 @@ import { createNavigation } from './navigation.js';
 import { loadFacadeLibrary } from './vendor/opengeoworld/facades.js';
 
 const EarthExplorer = lazy(() => import('./earth.jsx'));
+const CityMap = lazy(() => import('./city-map.jsx'));
 const RADIUS = 250; // bounded area around the chosen point; it is not an Earth-scale streaming world.
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
@@ -49,7 +50,7 @@ function renderCity(canvas, data, state, appearance) {
 
   const navigation = data.navigation;
   state.canLand = () => !navigation.blocked(local.position.x, local.position.z);
-  const keys = state.keys; let yaw = 0, pitch = .28, distance = 8, dragging = false, pointerX = 0, pointerY = 0, frame, last = performance.now();
+  const keys = state.keys; let yaw = 0, pitch = .28, distance = 8, dragging = false, pointerX = 0, pointerY = 0, frame, last = performance.now(), lastReport = 0, metresWalked = 0;
   camera.position.set(local.position.x, local.position.y + 4, local.position.z + distance);
   const down = e => { if (e.button !== 0) return; dragging = true; pointerX = e.clientX; pointerY = e.clientY; canvas.setPointerCapture(e.pointerId); };
   const move = e => { if (!dragging) return; yaw -= (e.clientX - pointerX) * .006; pitch = clamp(pitch + (e.clientY - pointerY) * .005, .08, 1.15); pointerX = e.clientX; pointerY = e.clientY; };
@@ -69,6 +70,7 @@ function renderCity(canvas, data, state, appearance) {
       const len = Math.hypot(dx, dz), vx = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / len, vz = (-dx * Math.sin(yaw) + dz * Math.cos(yaw)) / len;
       const speed = state.flying ? 12 : 4.5, nx = local.position.x + vx * dt * speed, nz = local.position.z + vz * dt * speed;
       const next = navigation.move(local.position.x, local.position.z, nx - local.position.x, nz - local.position.z, state.flying ? state.altitude : 0, state.flying);
+      metresWalked += Math.hypot(next.x - local.position.x, next.z - local.position.z);
       local.position.x = next.x; local.position.z = next.z;
       local.rotation.y = Math.atan2(vx, vz);
     }
@@ -80,6 +82,7 @@ function renderCity(canvas, data, state, appearance) {
     camera.position.copy(cameraTarget); camera.lookAt(local.position.x, local.position.y + 1.4, local.position.z);
     local.visible = safeDistance > 1.5;
     if (mixer) { mixer.update(dt); const next = dx || dz ? walk : idle; if (next && next !== current) { next.reset().fadeIn(.2).play(); current?.fadeOut(.2); current = next; } }
+    if (now - lastReport > 250) { lastReport = now; canvas.dataset.position = `${local.position.x.toFixed(2)},${local.position.z.toFixed(2)}`; state.onDistance?.(Math.floor(metresWalked)); }
     renderer.render(scene, camera);
   }
   frame = requestAnimationFrame(tick);
@@ -92,9 +95,12 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
   const [status, setStatus] = useState('نحمّل بيانات الشوارع والمباني للمنطقة المختارة…');
   const [error, setError] = useState('');
   const [stats, setStats] = useState(null);
+  const [walked, setWalked] = useState(0);
+  state.current.onDistance = setWalked;
   const [attempt, setAttempt] = useState(0);
   const [flying, setFlying] = useState(false);
   const [earth, setEarth] = useState(false);
+  const [overview, setOverview] = useState(false);
   const [hint, setHint] = useState('');
   const hintTimer = useRef(null);
   const toggleFlight = () => {
@@ -109,7 +115,7 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
 
   useEffect(() => {
     const s = state.current; let canceled = false, dispose = null, terrainTimer;
-    s.keys.clear(); s.flying = false; s.altitude = 14; s.paused = false; s.zoomDelta = 0; setFlying(false); setError(''); setStats(null);
+    s.keys.clear(); s.flying = false; s.altitude = 14; s.paused = false; s.zoomDelta = 0; setFlying(false); setError(''); setStats(null); setWalked(0);
     setStatus('نحمّل بيانات الشوارع والمباني للمنطقة المختارة…');
     (async () => {
       try {
@@ -146,8 +152,10 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
     <div className="world-top"><button className="world-brand" onClick={onExit}><span className="brand-mark">✦</span><span>رُوح<small>ROOH WORLD</small></span></button><div className="world-top-center">{destination.name} <span className="world-beta">منطقة تجريبية</span></div><button className="exit-button" onClick={onExit} aria-label="العودة للوادي"><LogOut size={16}/><span>العودة للوادي</span></button></div>
     {status && <div className="real-status" role="status"><span className="real-spinner"/>{status}<small>يُحمَّل جزء محدود حول النقطة، وقد يستغرق ذلك وقتًا.</small></div>}
     {error && <div className="real-error" role="alert"><strong>تعذّر بناء المكان</strong><p>{error}</p><div><button onClick={() => setAttempt(n => n + 1)}>إعادة المحاولة</button><button onClick={() => { state.current.paused = true; setEarth(true); }}>اختر مكانًا آخر</button><button onClick={onExit}>العودة للوادي</button></div></div>}
-    {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>منطقة بقطر تقريبي ٥٠٠ متر من بيانات الخرائط، وليست تصويرًا حقيقيًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><div className="world-hint"><span>WASD أو الأسهم للحركة · المسافة للطيران · E و Q للارتفاع · اسحب لتدوير الكاميرا ورفعها أو خفضها</span></div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div><button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · AWS Terrain Tiles عند توفرها · OpenGeoWorld</div></>}
+    {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>منطقة بقطر تقريبي ٥٠٠ متر من بيانات الخرائط، وليست تصويرًا حقيقيًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه · تحركت {walked} م{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><div className="world-hint"><span>WASD أو الأسهم للحركة · المسافة للطيران · E و Q للارتفاع · اسحب الشاشة لتدوير الكاميرا · اضغط مطولًا على الأسهم للمشي</span></div><div className="real-touch-hint">اضغط مطولًا على الأسهم للحركة · اسحب المشهد لتدوير الكاميرا</div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div><button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · AWS Terrain Tiles عند توفرها · OpenGeoWorld</div></>}
     {stats && <div className="real-zoom" aria-label="التحكم في الكاميرا"><button aria-label="قرّب الكاميرا" onClick={() => { state.current.zoomDelta -= 2; }}><Plus size={18}/></button><button aria-label="أبعد الكاميرا" onClick={() => { state.current.zoomDelta += 2; }}><Minus size={18}/></button></div>}
+    {stats && <button className="city-overview-button" onClick={() => { state.current.keys.clear(); state.current.paused = true; setOverview(true); }}><Globe2 size={16}/> استعرض المدينة ثلاثي الأبعاد</button>}
+    {overview && <Suspense fallback={<div className="earth-loading">جارٍ تجهيز استعراض المدينة…</div>}><CityMap destination={destination} onClose={() => { state.current.paused = false; setOverview(false); }} onWalk={place => { setOverview(false); onTravel(place); }}/></Suspense>}
     {hint && <div className="real-hint" role="status">{hint}</div>}
     <button className="real-earth-button" onClick={() => { state.current.keys.clear(); state.current.paused = true; setEarth(true); }}><Globe2 size={17}/> اختر مكانًا</button>
     {earth && <Suspense fallback={<div className="earth-loading">جارٍ فتح الخريطة…</div>}><EarthExplorer onClose={() => { state.current.paused = false; setEarth(false); }} onTravel={place => { setEarth(false); onTravel(place); }}/></Suspense>}

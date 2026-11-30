@@ -47,10 +47,10 @@ function App() {
         <div className="hero-content">
           <div className="eyebrow"><span className="eyebrow-dot"/> بوابتك إلى عالم جديد <span className="eyebrow-line"/></div>
           <h1>عالمٌ يشبه<br/><span>ما تتخيله.</span></h1>
-          <p className="hero-description">حلّق فوق المألوف. اكتشف واديًا جديدًا، واترك لخيالك مساحة أبعد من الحدود.</p>
-          <div className="hero-buttons"><button className="primary-button" onClick={() => setJoin(true)}>ابدأ رحلتك <ArrowLeft size={18}/></button><a className="text-button" href="#about"><span className="circle-arrow"><ArrowDown size={15}/></span> اكتشف عالم رُوح</a></div>
+          <p className="hero-description">جرّب المشي قرب كورنيش الإسكندرية، أو اختر مكانًا من الخريطة. العالم مولّد من بيانات خرائط، وليس صورًا حقيقية للشارع.</p>
+          <div className="hero-buttons"><button className="primary-button" onClick={() => setEarth(true)}>استكشف الإسكندرية <ArrowLeft size={18}/></button><a className="text-button" href="#about"><span className="circle-arrow"><ArrowDown size={15}/></span> اكتشف عالم رُوح</a></div>
           <button className="earth-hero-link" onClick={() => setEarth(true)}><Globe2 size={17}/> استكشف خريطة الأرض <span>اختر مكانًا لزيارته تجريبيًا</span></button>
-          <div className="hero-caption"><span className="caption-spark">✦</span> وادي البداية متاح للاستكشاف الآن <span className="caption-line"/></div>
+          <div className="hero-caption"><span className="caption-spark">✦</span> مشهد تفاعلي تجريبي · وليس صورة فوتوغرافية <span className="caption-line"/></div>
         </div>
         <div className="hero-side" aria-hidden="true"><span>عَالَمٌ أَقْرَبُ إِلَيْكَ</span><div/><span>01 / 03</span></div>
         <div className="hero-bottom"><span>ROOH WORLD  /  AN OPEN BEGINNING</span><span className="scroll-cue">تَمَهَّل وَاسْتَكْشِف <ArrowDown size={14}/></span></div>
