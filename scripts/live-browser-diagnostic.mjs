@@ -24,7 +24,7 @@ try {
   await page.goto('http://127.0.0.1:4177/FAST-DOLLARS/');
   await page.getByRole('button', {name:'استكشف خريطة الأرض'}).click();
   await page.getByRole('button', {name:'افتح الخريطة'}).click();
-  await page.getByRole('button', {name:'الإسكندرية', exact:true}).click({timeout:20000});
+  await page.getByRole('button', {name:/^الإسكندرية/}).click({timeout:20000});
   await page.getByRole('button', {name:'اذهب للمنطقة ثلاثية الأبعاد'}).click();
   await Promise.race([page.locator('.real-info').waitFor({timeout:90000}), page.getByRole('alert').waitFor({timeout:90000})]);
   const failure = page.getByRole('alert');
