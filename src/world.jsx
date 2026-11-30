@@ -20,26 +20,50 @@ function makeAvatar(color = '#f3cda1') {
 }
 
 function makeScene(canvas, state) {
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#a9c5bf'); scene.fog = new THREE.FogExp2('#a9c5bf', .018);
-  const camera = new THREE.PerspectiveCamera(48, 1, .1, 200); camera.position.set(0, 5, 10);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#08071d'); scene.fog = new THREE.FogExp2('#100d2b', .012);
+  const camera = new THREE.PerspectiveCamera(50, 1, .1, 250); camera.position.set(0, 5, 10);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const ambient = new THREE.HemisphereLight('#e7f3e8', '#6f8790', 2.2); scene.add(ambient);
-  const sun = new THREE.DirectionalLight('#ffe6be', 2.1); sun.position.set(12, 24, 10); scene.add(sun);
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({color:'#719e9e', roughness:.42, metalness:.1})); ocean.rotation.x = -Math.PI / 2; ocean.position.y = -2.2; scene.add(ocean);
-  const island = new THREE.Mesh(new THREE.CylinderGeometry(14, 12.8, 1.8, 64), new THREE.MeshStandardMaterial({color:'#738b72', roughness:1})); island.position.y = -1; scene.add(island);
-  const path = new THREE.Mesh(new THREE.CircleGeometry(3.5, 64), new THREE.MeshStandardMaterial({color:'#cbbda0', roughness:1})); path.rotation.x=-Math.PI/2; path.position.y=-.08; scene.add(path);
-  const ringMat = new THREE.MeshStandardMaterial({ color: '#e5ce9f', metalness: .5, roughness: .4 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, .045, 8, 90), ringMat); ring.position.set(0, 4.3, -10); scene.add(ring);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.95, .02, 8, 90), ringMat); ring2.position.set(0, 4.3, -10); scene.add(ring2);
-  const rockmat = new THREE.MeshStandardMaterial({ color:'#84998b', roughness:1 });
-  const leafmat = new THREE.MeshStandardMaterial({ color:'#b8c5a1', roughness:1 });
-  const trunkmat = new THREE.MeshStandardMaterial({ color:'#746e60', roughness:1 });
-  for (let i = 0; i < 18; i++) {
-    const a = i * 2.399; const r = 6 + (i % 4) * 1.55; const x = Math.cos(a)*r, z=Math.sin(a)*r;
-    if (i % 3 === 0) { const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.55+(i%2)*.22,0),rockmat); rock.position.set(x,.12,z); rock.scale.y=.55; scene.add(rock); }
-    else { const tree = new THREE.Group(); const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.09,.15,1.4,7),trunkmat); trunk.position.y=.7; tree.add(trunk); const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(.8+(i%3)*.12,1),leafmat); crown.position.y=1.7; crown.scale.set(1,.75,1); tree.add(crown); tree.position.set(x,0,z); scene.add(tree); }
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
+  scene.add(new THREE.HemisphereLight('#b9a7ff', '#14122d', 1.8));
+  const moonlight = new THREE.DirectionalLight('#b9c7ff', 2.5); moonlight.position.set(-10, 24, 6); scene.add(moonlight);
+  const portalLight = new THREE.PointLight('#59eeff', 35, 24); portalLight.position.set(0, 4, -8); scene.add(portalLight);
+  const violetLight = new THREE.PointLight('#b062ff', 35, 25); violetLight.position.set(8, 4, 3); scene.add(violetLight);
+  const basic = color => new THREE.MeshBasicMaterial({ color });
+  const stone = new THREE.MeshStandardMaterial({color:'#211c40',roughness:.8,metalness:.15});
+  const darkStone = new THREE.MeshStandardMaterial({color:'#100f26',roughness:.85});
+  const cyan = basic('#8cf9ff'), violet = basic('#c78aff');
+  // A star field and a luminous moon give the island a recognizable night horizon.
+  const starPositions = []; let seed=1824; const random=()=>{seed=(seed*16807)%2147483647; return (seed-1)/2147483646;};
+  for(let i=0;i<850;i++){ const angle=random()*Math.PI*2, height=4+random()*85, radius=45+random()*100; starPositions.push(Math.cos(angle)*radius,height,Math.sin(angle)*radius); }
+  const starGeometry=new THREE.BufferGeometry(); starGeometry.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
+  const stars=new THREE.Points(starGeometry,new THREE.PointsMaterial({color:'#d8d3ff',size:.2,transparent:true,opacity:.85})); scene.add(stars);
+  const moon=new THREE.Mesh(new THREE.SphereGeometry(5,32,24),basic('#c9c9ff')); moon.position.set(-48,38,-100); scene.add(moon);
+  const moonHalo=new THREE.Mesh(new THREE.RingGeometry(5.4,7.6,48),new THREE.MeshBasicMaterial({color:'#a99cfc',transparent:true,opacity:.12,side:THREE.DoubleSide})); moonHalo.position.copy(moon.position); moonHalo.lookAt(0,0,0); scene.add(moonHalo);
+  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({color:'#10102f',roughness:.28,metalness:.65})); ocean.rotation.x = -Math.PI / 2; ocean.position.y = -2.3; scene.add(ocean);
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(14, 10, 2.6, 48), stone); island.position.y = -1.35; scene.add(island);
+  const islandEdge = new THREE.Mesh(new THREE.TorusGeometry(13.85,.045,8,96),violet); islandEdge.rotation.x=Math.PI/2; islandEdge.position.y=-.05; scene.add(islandEdge);
+  // Concentric inlays and stepping stones lead the visitor to the portal.
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(4,64),darkStone); plaza.rotation.x=-Math.PI/2; plaza.position.y=-.035; scene.add(plaza);
+  for(const r of [2.7,3.75]){const line=new THREE.Mesh(new THREE.TorusGeometry(r,.025,6,80),cyan);line.rotation.x=Math.PI/2;line.position.y=.005;scene.add(line);}
+  for(let i=0;i<5;i++){const step=new THREE.Mesh(new THREE.BoxGeometry(2.5,.06,.75),stone);step.position.set(0,.025,-4.1-i*1.05);scene.add(step); const edge=new THREE.Mesh(new THREE.BoxGeometry(2.5,.015,.025),cyan);edge.position.set(0,.065,-4.1-i*1.05+.37);scene.add(edge);}
+  const portalBase=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.6,.55,48),darkStone);portalBase.position.set(0,.27,-9.5);scene.add(portalBase);
+  const portalDisc=new THREE.Mesh(new THREE.CircleGeometry(2.25,64),new THREE.MeshBasicMaterial({color:'#53c5f2',transparent:true,opacity:.17,side:THREE.DoubleSide}));portalDisc.position.set(0,3.25,-9.7);scene.add(portalDisc);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, .10, 12, 100), cyan); ring.position.set(0, 3.25, -9.65); scene.add(ring);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.1, .035, 8, 100), violet); ring2.position.set(0, 3.25, -9.58); scene.add(ring2);
+  const outerRing=new THREE.Mesh(new THREE.TorusGeometry(2.65,.025,8,100),violet);outerRing.position.set(0,3.25,-9.68);scene.add(outerRing);
+  const trunkmat = new THREE.MeshStandardMaterial({color:'#302044',roughness:1});
+  const leafMaterials=['#935ac7','#d08ed6','#7447a8'].map(color=>new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.25,roughness:.9}));
+  for(let i=0;i<22;i++){
+    const a=i*2.399, r=7+(i%4)*1.45, x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(Math.abs(x)<3.5 && z < -5) continue;
+    if(i%4===0){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.6+(i%3)*.15,0),stone);rock.position.set(x,.2,z);rock.scale.y=.7;scene.add(rock);}
+    else {const tree=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.1,.19,1.6,7),trunkmat);trunk.position.y=.8;tree.add(trunk);
+      for(let j=0;j<3;j++){const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.65+(j%2)*.18,1),leafMaterials[(i+j)%3]);crown.position.set((j-1)*.45,1.7+(j%2)*.38,(j%2)*.2);crown.scale.set(1,.72,1);tree.add(crown);}tree.position.set(x,0,z);scene.add(tree);}
   }
-  for (let i=0;i<4;i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(2+i*.4, 1, 1.4, 7),rockmat); const a=i*1.7; m.position.set(Math.cos(a)*30, 4+i*2, Math.sin(a)*30); scene.add(m); }
+  // Lanterns make landmarks visible from the center of the island.
+  for(let i=0;i<8;i++){const a=i*Math.PI/4, x=Math.cos(a)*5.7,z=Math.sin(a)*5.7;const post=new THREE.Mesh(new THREE.CylinderGeometry(.07,.12,1.1,8),darkStone);post.position.set(x,.55,z);scene.add(post);const orb=new THREE.Mesh(new THREE.SphereGeometry(.16,12,8),i%2?cyan:violet);orb.position.set(x,1.15,z);scene.add(orb);}
+  for(let i=0;i<7;i++){const a=i*2.1, r=28+(i%3)*8;const floating=new THREE.Group();const base=new THREE.Mesh(new THREE.CylinderGeometry(2.5+i%3,1,2.4,7),stone);floating.add(base);const crown=new THREE.Mesh(new THREE.ConeGeometry(1.1,2.8,7),leafMaterials[i%3]);crown.position.y=2.3;floating.add(crown);floating.position.set(Math.cos(a)*r,2+(i%3)*3,Math.sin(a)*r);scene.add(floating);}
+  const firefliesGeometry=new THREE.BufferGeometry();const fireflyPositions=[];for(let i=0;i<120;i++){const a=random()*Math.PI*2,r=random()*14;fireflyPositions.push(Math.cos(a)*r,.4+random()*6,Math.sin(a)*r);}firefliesGeometry.setAttribute('position',new THREE.Float32BufferAttribute(fireflyPositions,3));const fireflies=new THREE.Points(firefliesGeometry,new THREE.PointsMaterial({color:'#a5edff',size:.13,transparent:true,opacity:.8}));scene.add(fireflies);
   const local = makeAvatar(); scene.add(local);
   const remote = new Map(); const keys = state.keys; let y = 0; let last = performance.now(); let lastSent = 0; let frame;
   const resize = () => { const rect = canvas.getBoundingClientRect(); if (!rect.width || !rect.height) return; camera.aspect=rect.width/rect.height; camera.updateProjectionMatrix(); renderer.setSize(rect.width,rect.height,false); };
@@ -49,16 +73,17 @@ function makeScene(canvas, state) {
     const dx = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0);
     const dz = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0);
     if (dx || dz) { const length=Math.hypot(dx,dz); local.position.x=clamp(local.position.x+dx/length*dt*4,-24,24); local.position.z=clamp(local.position.z+dz/length*dt*4,-24,24); local.rotation.y=Math.atan2(dx,dz); }
+    if (!state.flying) { const distance=Math.hypot(local.position.x,local.position.z); if(distance>13.4){local.position.x*=13.4/distance;local.position.z*=13.4/distance;} }
     y += ((state.flying ? 4 : 0) - y) * Math.min(dt * 2, 1); local.position.y=y;
     camera.position.lerp(new THREE.Vector3(local.position.x, y+5.5, local.position.z+10), .035); camera.lookAt(local.position.x,y+1,local.position.z);
-    ring.rotation.z += dt*.07; ring2.rotation.z -= dt*.045;
+    ring.rotation.z += dt*.07; ring2.rotation.z -= dt*.045; outerRing.rotation.z += dt*.025; fireflies.rotation.y += dt*.012; portalDisc.material.opacity=.14 + .04 * Math.sin(now*.0015);
     for (const [id,p] of Object.entries(state.players)) { if(id === state.id) continue; if(!remote.has(id)) { const av=makeAvatar(p.color); av.position.set(p.x,p.y,p.z); scene.add(av); remote.set(id,av); } const av=remote.get(id); av.position.lerp(new THREE.Vector3(p.x,p.y,p.z),.1); }
     for (const [id,av] of remote) if (!state.players[id]) { scene.remove(av); av.traverse(o=>{if(o.isMesh){o.geometry.dispose(); o.material.dispose();}}); remote.delete(id); }
     if (now-lastSent > 100 && state.socket?.readyState === WebSocket.OPEN) { state.socket.send(JSON.stringify({type:'move',x:local.position.x,y:local.position.y,z:local.position.z})); lastSent=now; }
     renderer.render(scene,camera);
   }
   frame=requestAnimationFrame(tick);
-  return () => { cancelAnimationFrame(frame); observer.disconnect(); scene.traverse(o=>{if(o.isMesh){o.geometry.dispose(); if(Array.isArray(o.material)) o.material.forEach(m=>m.dispose()); else o.material.dispose();}}); renderer.dispose(); };
+  return () => { cancelAnimationFrame(frame); observer.disconnect(); scene.traverse(o=>{if(o.isMesh || o.isPoints){o.geometry.dispose(); if(Array.isArray(o.material)) o.material.forEach(m=>m.dispose()); else o.material.dispose();}}); renderer.dispose(); };
 }
 
 export default function World({ name, onExit }) {

@@ -6,9 +6,9 @@ import './style.css';
 
 const isStaticPreview = import.meta.env.VITE_STATIC_MODE === 'true';
 const features = [
-  { icon: Compass, number: '01', title: 'اكتشف بلا حدود', text: 'أماكن تحلم بها، وآفاق جديدة تنتظرك. تحرّك على مهل، واستكشف بطريقتك.', label: 'عالم للاستكشاف' },
-  { icon: UsersRound, number: '02', title: 'التقِ بأرواح تشبهك', text: 'لحظات حقيقية مع أناس حقيقيين. شارك الطريق، أو استمتع بالهدوء وحدك.', label: 'مساحة للتواصل' },
-  { icon: MoonStar, number: '03', title: 'اقترب من السكينة', text: 'مساحة اختيارية للتأمل والهدوء، تترك فيها ضجيج العالم خلفك للحظة.', label: 'وقت لنفسك' },
+  { icon: Compass, number: '01', title: 'اكتشف بلا حدود', text: 'أماكن تحلم بها، وآفاق جديدة تنتظرك. تحرّك على مهل، واستكشف بطريقتك.', label: 'متاح الآن · الجزيرة الأولى', image: 'rooh-explore.jpg' },
+  { icon: UsersRound, number: '02', title: 'التقِ بأرواح تشبهك', text: 'لحظات حقيقية مع أناس حقيقيين. شارك الطريق، أو استمتع بالهدوء وحدك.', label: 'ضمن الرؤية القادمة', image: 'rooh-neon-world.jpg' },
+  { icon: MoonStar, number: '03', title: 'اقترب من السكينة', text: 'مساحة اختيارية للتأمل والهدوء، تترك فيها ضجيج العالم خلفك للحظة.', label: 'ضمن الرؤية القادمة', image: 'rooh-serenity.jpg' },
 ];
 
 function Brand({ onClick }) { return <button className="brand" onClick={onClick} aria-label="رُوح — الصفحة الرئيسية"><span className="brand-mark"><Sparkles size={20}/></span><span className="brand-word">رُوح<span>ROOH WORLD</span></span></button> }
@@ -36,14 +36,14 @@ function App() {
       </header>
       <main className="hero container">
         <div className="hero-content">
-          <div className="eyebrow"><span className="eyebrow-dot"/> عالم جديد في انتظارك <span className="eyebrow-line"/></div>
-          <h1>في مكانٍ ما،<br/><span>تبدأ حكايتك.</span></h1>
-          <p className="hero-description">مساحة تتسع لأحلامك، ولقاءات تشبهك، ولحظات تعود فيها إلى نفسك. هنا، الرحلة تبدأ بك.</p>
+          <div className="eyebrow"><span className="eyebrow-dot"/> بوابتك إلى عالم جديد <span className="eyebrow-line"/></div>
+          <h1>عالمٌ يشبه<br/><span>ما تتخيله.</span></h1>
+          <p className="hero-description">حلّق فوق المألوف. اكتشف جزيرة من نور، واترك لخيالك مساحة أبعد من الحدود.</p>
           <div className="hero-buttons"><button className="primary-button" onClick={() => setJoin(true)}>ابدأ رحلتك <ArrowLeft size={18}/></button><a className="text-button" href="#about"><span className="circle-arrow"><ArrowDown size={15}/></span> اكتشف عالم رُوح</a></div>
-          <div className="hero-caption"><span className="caption-spark">✦</span> تجربة أولية لعالم يكبر معك <span className="caption-line"/></div>
+          <div className="hero-caption"><span className="caption-spark">✦</span> الجزيرة الأولى متاحة للاستكشاف الآن <span className="caption-line"/></div>
         </div>
         <div className="hero-side" aria-hidden="true"><span>عَالَمٌ أَقْرَبُ إِلَيْكَ</span><div/><span>01 / 03</span></div>
-        <div className="hero-bottom"><span>صُمِّم لتشعر، لا لتشاهد فقط</span><span className="scroll-cue">تَمَهَّل وَاسْتَكْشِف <ArrowDown size={14}/></span></div>
+        <div className="hero-bottom"><span>ROOH WORLD  /  AN OPEN BEGINNING</span><span className="scroll-cue">تَمَهَّل وَاسْتَكْشِف <ArrowDown size={14}/></span></div>
       </main>
     </div>
     <section className="intro-section" id="about">
@@ -54,12 +54,12 @@ function App() {
       </div>
     </section>
     <section className="features-section" id="experience">
-      <div className="container"><div className="section-top"><div><div className="section-label"><span>02</span><i/> استكشف التجربة</div><h2>عالمٌ على <em>مقاس روحك.</em></h2><p>كل رحلة مختلفة، وكل بداية لها حكاية.</p></div><span className="top-decoration">✳</span></div>
-      <div className="feature-grid">{features.map(({ icon: Icon, number, title, text, label }) => <article className="feature-card" key={number}><div className="feature-top"><span className="feature-icon"><Icon size={22} strokeWidth={1.3}/></span><span className="feature-number">{number} / 03</span></div><div><h3>{title}</h3><p>{text}</p></div><div className="feature-bottom"><span>{label}</span><ArrowUpLeft size={16}/></div></article>)}</div>
-      <div className="prototype-note"><Sparkles size={16}/><span>{isStaticPreview ? 'نسخة تجريبية فردية للحركة والطيران. اللقاء والمحادثة سيعودان بعد ربط السيرفر.' : 'نبدأ بخطوة صغيرة: النسخة الحالية تجربة أولية للحركة والطيران واللقاء، والعالم ما زال قيد البناء.'}</span></div>
+      <div className="container"><div className="section-top"><div><div className="section-label"><span>02</span><i/> استكشف التجربة</div><h2>عالمٌ على <em>مقاس روحك.</em></h2><p>استكشف ما بدأناه، وتعرّف على ما نحلم ببنائه معًا.</p></div><span className="top-decoration">✳</span></div>
+      <div className="feature-grid">{features.map(({ icon: Icon, number, title, text, label, image }) => <article className="feature-card" key={number} style={{ "--card-image": `url("${import.meta.env.BASE_URL}images/${image}")` }}><div className="feature-top"><span className="feature-icon"><Icon size={22} strokeWidth={1.3}/></span><span className="feature-number">{number} / 03</span></div><div><h3>{title}</h3><p>{text}</p></div><div className="feature-bottom"><span>{label}</span><ArrowUpLeft size={16}/></div></article>)}</div>
+      <div className="prototype-note"><Sparkles size={16}/><span>الصور تصوّر رؤيتنا وليست لقطات من العالم الحالي. {isStaticPreview ? 'نسخة تجريبية فردية للحركة والطيران. اللقاء والمحادثة سيعودان بعد ربط السيرفر.' : 'نبدأ بخطوة صغيرة: النسخة الحالية تجربة أولية للحركة والطيران واللقاء، والعالم ما زال قيد البناء.'}</span></div>
       </div>
     </section>
-    <section className="vision-section" id="vision"><div className="container vision-grid"><div className="vision-image"><div className="vision-image-inner"/><div className="vision-image-note"><span>رُوح</span><small>بداية شيء أجمل</small></div></div><div className="vision-copy"><div className="section-label light-label"><span>03</span><i/> رؤيتنا</div><h2>نؤمن أن لكل روح<br/><em>مكانًا تنتمي إليه.</em></h2><p>نتخيّل عالمًا يمنحك حرية أن تكون كما أنت؛ تكتشف، تتواصل، وتتأمل. مكانًا مفتوحًا للجميع، ينمو بأفكار من يدخله وباللحظات التي يصنعونها معًا.</p><button className="outline-button" onClick={() => setJoin(true)}>كن جزءًا من البداية <ArrowUpLeft size={17}/></button></div></div></section>
+    <section className="vision-section" id="vision"><div className="container vision-grid"><div className="vision-image"><div className="vision-image-inner"/><div className="vision-image-note"><span>رُوح</span><small>بداية شيء أجمل</small></div></div><div className="vision-copy"><div className="section-label light-label"><span>03</span><i/> رؤيتنا</div><h2>نؤمن أن لكل روح<br/><em>مكانًا تنتمي إليه.</em></h2><p>نتخيّل عالمًا تمنحك فيه الرحلة حرية الاكتشاف والتواصل والتأمل، ومساحة اختيارية للسكينة والتذكّر. هذه بداية رمزية، لا تصوير للغيب ولا بديل عن العبادة.</p><button className="outline-button" onClick={() => setJoin(true)}>كن جزءًا من البداية <ArrowUpLeft size={17}/></button></div></div></section>
     <section className="invitation"><div className="container invitation-inner"><div className="invitation-star">✳</div><div><span className="small-gold">خُطْوَةٌ وَاحِدَةٌ تَفْصِلُكَ</span><h2>مستعد تبدأ حكايتك؟</h2><p>عالم جديد، وبداية جديدة. تعال كما أنت.</p></div><button className="primary-button" onClick={() => setJoin(true)}>ادخل عالم رُوح <ArrowLeft size={18}/></button></div></section>
     <footer className="footer"><div className="container footer-inner"><Brand onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}/><p>عالم افتراضي رمزي، ومساحة تتسع للجميع.</p><span>صُنِعَ بِهُدُوءٍ <Heart size={13}/></span></div></footer>
     {join && <div className="modal-backdrop" onClick={() => setJoin(false)}><div className="join-modal" role="dialog" aria-modal="true" aria-labelledby="join-title" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setJoin(false)} aria-label="إغلاق"><X size={20}/></button><span className="join-icon"><Sparkles size={24}/></span><span className="small-gold">أَهْلًا بِكَ فِي رُوح</span><h2 id="join-title">كيف نناديك؟</h2><p>اختر اسمًا تظهر به للآخرين في التجربة الأولية.</p><form onSubmit={enter}><label htmlFor="visitor-name">اسمك في العالم</label><input autoFocus id="visitor-name" maxLength="20" placeholder="اكتب اسمك أو ادخل كزائر" value={name} onChange={e => setName(e.target.value)}/><p className="privacy-note">{isStaticPreview ? 'هذه نسخة فردية مؤقتًا. الاسم يبقى في جلستك فقط، والتواصل مع الآخرين يحتاج ربط السيرفر لاحقًا.' : 'الاسم والحركة والرسائل ظاهرة للموجودين في نفس العالم، ولا تُحفظ بعد انتهاء الجلسة. لا تشارك بيانات شخصية.'}</p><button className="primary-button full" type="submit">ادخل التجربة <ArrowLeft size={17}/></button></form></div></div>}
