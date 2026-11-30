@@ -61,6 +61,7 @@ function renderCity(canvas, data, state, appearance) {
   const cameraTarget = new THREE.Vector3();
   function tick(now) {
     frame = requestAnimationFrame(tick); const dt = Math.min((now - last) / 1000, .05); last = now; if (state.paused) return;
+    if (state.zoomDelta) { distance = clamp(distance + state.zoomDelta, 3, 18); state.zoomDelta = 0; }
     const dx = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0);
     const dz = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0);
     if (state.flying) { const altitude = clamp(state.altitude + ((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * dt * 8, 2, 85); if (!navigation.blocked(local.position.x, local.position.z, altitude, true)) state.altitude = altitude; }
@@ -108,7 +109,7 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
 
   useEffect(() => {
     const s = state.current; let canceled = false, dispose = null, terrainTimer;
-    s.keys.clear(); s.flying = false; s.altitude = 14; s.paused = false; setFlying(false); setError(''); setStats(null);
+    s.keys.clear(); s.flying = false; s.altitude = 14; s.paused = false; s.zoomDelta = 0; setFlying(false); setError(''); setStats(null);
     setStatus('نحمّل بيانات الشوارع والمباني للمنطقة المختارة…');
     (async () => {
       try {
@@ -146,6 +147,7 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
     {status && <div className="real-status" role="status"><span className="real-spinner"/>{status}<small>يُحمَّل جزء محدود حول النقطة، وقد يستغرق ذلك وقتًا.</small></div>}
     {error && <div className="real-error" role="alert"><strong>تعذّر بناء المكان</strong><p>{error}</p><div><button onClick={() => setAttempt(n => n + 1)}>إعادة المحاولة</button><button onClick={() => { state.current.paused = true; setEarth(true); }}>اختر مكانًا آخر</button><button onClick={onExit}>العودة للوادي</button></div></div>}
     {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>منطقة بقطر تقريبي ٥٠٠ متر من بيانات الخرائط، وليست تصويرًا حقيقيًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><div className="world-hint"><span>WASD أو الأسهم للحركة · المسافة للطيران · E و Q للارتفاع · اسحب لتدوير الكاميرا ورفعها أو خفضها</span></div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div><button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · AWS Terrain Tiles عند توفرها · OpenGeoWorld</div></>}
+    {stats && <div className="real-zoom" aria-label="التحكم في الكاميرا"><button aria-label="قرّب الكاميرا" onClick={() => { state.current.zoomDelta -= 2; }}><Plus size={18}/></button><button aria-label="أبعد الكاميرا" onClick={() => { state.current.zoomDelta += 2; }}><Minus size={18}/></button></div>}
     {hint && <div className="real-hint" role="status">{hint}</div>}
     <button className="real-earth-button" onClick={() => { state.current.keys.clear(); state.current.paused = true; setEarth(true); }}><Globe2 size={17}/> اختر مكانًا</button>
     {earth && <Suspense fallback={<div className="earth-loading">جارٍ فتح الخريطة…</div>}><EarthExplorer onClose={() => { state.current.paused = false; setEarth(false); }} onTravel={place => { setEarth(false); onTravel(place); }}/></Suspense>}

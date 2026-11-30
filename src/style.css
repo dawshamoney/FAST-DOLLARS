@@ -39,3 +39,7 @@
 @media(max-width:650px){.earth-coordinates{flex-wrap:wrap}.earth-travel{width:auto;margin:0;font-size:10px;padding:8px}.real-info{top:82px;right:20px;max-width:min(270px,calc(100% - 40px));padding:10px 12px}.real-info h1{font-size:22px;margin:3px 0}.real-info p{font-size:11px;line-height:1.5}.real-info small{margin-top:4px;font-size:9px}.real-earth-button{left:20px;bottom:65px;padding:10px;font-size:11px}.real-credit{font-size:9px;bottom:4px}.real-world .world-controls{bottom:66px}.real-status,.real-error{padding:18px}}
 .real-hint{position:absolute;top:83px;left:50%;transform:translateX(-50%);z-index:4;background:#18112fed;border:1px solid #dfbf92;color:#fff;padding:9px 14px;border-radius:5px;max-width:90%;font-size:12px;text-align:center;pointer-events:none}
 @media(max-height:500px){.real-info{top:64px;right:12px;max-width:185px;padding:7px 10px}.real-info h1{font-size:17px;margin:2px 0}.real-info p{display:none}.real-info small{font-size:9px;margin-top:2px}.real-world .world-controls{bottom:44px}.real-earth-button{bottom:45px}}
+
+.real-zoom{position:absolute;left:48px;bottom:118px;display:flex;gap:5px;direction:ltr}.real-zoom button{width:38px;height:38px;display:grid;place-items:center;color:#fff;background:#100b2ad9;border:1px solid #c4a8ff66;border-radius:5px}.real-zoom button:active{background:#a6efff;color:#111026}
+@media(max-width:650px){.real-zoom{left:20px;bottom:115px}.real-zoom button{width:34px;height:34px}}
+@media(max-height:500px){.real-zoom{bottom:93px}}
