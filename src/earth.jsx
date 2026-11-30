@@ -4,7 +4,8 @@ import 'leaflet/dist/leaflet.css';
 
 // Starting points for the map; the geographic scene depends on external data availability.
 const PLACES = [
-  { name: 'الإسكندرية', country: 'مصر · قرب المكتبة والبحر', lat: 31.20889, lng: 29.90917 },
+  { name: 'الإسكندرية', country: 'مصر · الكورنيش', lat: 31.21439, lng: 29.91943 },
+  { name: 'مكتبة الإسكندرية', country: 'مصر · قرب البحر', lat: 31.20889, lng: 29.90917 },
   { name: 'قلعة قايتباي', country: 'الإسكندرية · قرب البحر', lat: 31.2135, lng: 29.8854 },
   { name: 'كوبري ستانلي', country: 'الإسكندرية · الكورنيش', lat: 31.23502, lng: 29.94852 },
   { name: 'القاهرة', country: 'مصر', lat: 30.0444, lng: 31.2357 },
