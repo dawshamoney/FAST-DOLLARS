@@ -38,6 +38,7 @@ export default function CityMap({ destination, onClose, onWalk }) {
         map.getCanvas().dataset.extrusions = String(layers.length);
         map.getCanvas().dataset.buildings = String(layers.length ? map.queryRenderedFeatures({layers}).length : 0);
       });
+      map.on('webglcontextlost', () => { setStatus(''); setError('المتصفح أوقف رسومات الخريطة. حاول إعادة تشغيلها أو افتحها من جهاز آخر.'); });
       map.on('moveend', () => { const c = map.getCenter(); setCoords({ lat:Math.max(-85, Math.min(85,c.lat)), lng:((c.lng+180)%360+360)%360-180 }); });
       map.on('error', event => {
         console.warn('City map:', event.error?.message || event.error);

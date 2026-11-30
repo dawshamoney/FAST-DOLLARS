@@ -138,12 +138,15 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
         dispose = renderCity(canvas.current, { ...model, proj, ground, navigation }, s, appearance);
         setStats({ buildings: model.count, roads: model.roadCount, water: model.water.length, hasElevation: !!elev, attribution: VECTOR_TILES_ATTRIBUTION });
         setStatus('');
-      } catch (e) { console.error('Unable to build the geographic scene', e); if (!canceled) { setStatus(''); setError(e.message === 'no-data' ? 'لا توجد بيانات كافية لهذا الموضع. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : e.message === 'no-spawn' ? 'لم نجد نقطة آمنة للبدء هنا. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : 'لم نتمكن من جلب بيانات المكان. قد تكون خدمة الخرائط غير متاحة أو محجوبة؛ تحقق من الاتصال ثم حاول مرة أخرى.'); } }
+      } catch (e) { console.error('Unable to build the geographic scene', e); if (!canceled) { setStatus(''); setError(e.message === 'no-data' ? 'لا توجد بيانات كافية لهذا الموضع. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : e.message === 'no-spawn' ? 'لم نجد نقطة آمنة للبدء هنا. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : /webgl|graphics context/i.test(e.message) ? 'المتصفح لم يتمكن من تشغيل الرسومات ثلاثية الأبعاد. جرّب متصفحًا أحدث أو جهازًا آخر.' : 'لم نتمكن من جلب بيانات المكان. قد تكون خدمة الخرائط غير متاحة أو محجوبة؛ تحقق من الاتصال ثم حاول مرة أخرى.'); } }
     })();
     const keyDown = e => { if (s.paused || ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return; const key = e.key.toLowerCase(); if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault(); if (key === ' ' && !e.repeat) { if (s.canLand) toggleFlight(); } else s.keys.add(key); };
     const keyUp = e => s.keys.delete(e.key.toLowerCase()), blur = () => s.keys.clear();
+    const currentCanvas = canvas.current;
+    const contextLost = e => { e.preventDefault(); s.paused = true; s.keys.clear(); setStatus(''); setStats(null); setError('المتصفح أوقف الرسومات ثلاثية الأبعاد. حاول إعادة تشغيل المشهد أو افتحه من متصفح أو جهاز آخر.'); };
+    currentCanvas?.addEventListener('webglcontextlost', contextLost);
     window.addEventListener('keydown', keyDown); window.addEventListener('keyup', keyUp); window.addEventListener('blur', blur);
-    return () => { canceled = true; clearTimeout(terrainTimer); clearTimeout(hintTimer.current); dispose?.(); s.keys.clear(); window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp); window.removeEventListener('blur', blur); };
+    return () => { canceled = true; clearTimeout(terrainTimer); clearTimeout(hintTimer.current); currentCanvas?.removeEventListener('webglcontextlost', contextLost); dispose?.(); s.keys.clear(); window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp); window.removeEventListener('blur', blur); };
   }, [destination, appearance, attempt]);
 
   const moveButton = (key, Icon, label) => <button aria-label={label} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); state.current.keys.add(key); }} onPointerUp={() => state.current.keys.delete(key)} onPointerCancel={() => state.current.keys.delete(key)} onLostPointerCapture={() => state.current.keys.delete(key)}><Icon size={19}/></button>;
