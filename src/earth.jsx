@@ -1,0 +1,91 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Globe2, MapPin, X, Navigation, RotateCw } from 'lucide-react';
+import 'leaflet/dist/leaflet.css';
+
+// These are map viewpoints, not playable destinations in the 3D world.
+const PLACES = [
+  { name: 'الإسكندرية', country: 'مصر', lat: 31.2001, lng: 29.9187 },
+  { name: 'القاهرة', country: 'مصر', lat: 30.0444, lng: 31.2357 },
+  { name: 'مكة المكرمة', country: 'السعودية', lat: 21.3891, lng: 39.8579 },
+  { name: 'إسطنبول', country: 'تركيا', lat: 41.0082, lng: 28.9784 },
+  { name: 'طوكيو', country: 'اليابان', lat: 35.6762, lng: 139.6503 },
+  { name: 'ريو دي جانيرو', country: 'البرازيل', lat: -22.9068, lng: -43.1729 },
+];
+
+function MapView() {
+  const container = useRef(null);
+  const mapRef = useRef(null);
+  const layerRef = useRef(null);
+  const markerRef = useRef(null);
+  const [selected, setSelected] = useState(null);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let canceled = false;
+    let map;
+    let observer;
+    (async () => {
+      try {
+        const leaflet = await import('leaflet');
+        const L = leaflet.default || leaflet;
+        if (canceled) return;
+        map = L.map(container.current, { zoomControl: false, worldCopyJump: true, minZoom: 2, maxZoom: 18 }).setView([25, 22], 2);
+        mapRef.current = map;
+        L.control.zoom({ position: 'topleft' }).addTo(map);
+        const layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18, keepBuffer: 1, updateWhenIdle: true, referrerPolicy: 'strict-origin-when-cross-origin',
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
+        }).addTo(map);
+        layerRef.current = layer;
+        layer.on('tileerror', () => setError(true));
+        layer.on('tileload', () => setError(false));
+        map.on('click', e => {
+          if (markerRef.current) map.removeLayer(markerRef.current);
+          markerRef.current = L.circleMarker(e.latlng, { radius: 7, color: '#f8ffff', weight: 2, fillColor: '#53dce8', fillOpacity: 1 }).addTo(map);
+          setSelected({ name: 'نقطة اخترتها', lat: e.latlng.lat, lng: e.latlng.lng });
+        });
+        observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+        observer.observe(container.current);
+        setReady(true);
+      } catch (e) {
+        console.error('Unable to open the map', e);
+        if (!canceled) setError(true);
+      }
+    })();
+    return () => { canceled = true; observer?.disconnect(); map?.remove(); mapRef.current = null; layerRef.current = null; markerRef.current = null; };
+  }, []);
+
+  const go = place => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (markerRef.current) { map.removeLayer(markerRef.current); markerRef.current = null; }
+    setSelected(place);
+    map.setView([place.lat, place.lng], 12);
+  };
+
+  return <div className="earth-workspace">
+    <aside className="earth-sidebar">
+      <div className="earth-sidebar-heading"><span>استكشف الكوكب</span><h3>من أين تبدأ؟</h3><p>اختر مدينة، أو حرّك الخريطة واضغط على أي مكان.</p></div>
+      <div className="earth-places">{PLACES.map(place => <button key={place.name} onClick={() => go(place)} disabled={!ready} className={selected?.name === place.name ? 'selected' : ''}><MapPin size={17}/><span><strong>{place.name}</strong><small>{place.country}</small></span><Navigation size={14}/></button>)}</div>
+      {selected && <div className="earth-coordinates"><span>المكان المحدد</span><strong>{selected.name}</strong><small dir="ltr">{selected.lat.toFixed(4)}°, {selected.lng.toFixed(4)}°</small></div>}
+    </aside>
+    <div className="earth-map-wrap">
+      <div className="earth-map" ref={container} aria-label="خريطة الأرض التفاعلية" />
+      {!ready && !error && <div className="earth-map-status">جارٍ تجهيز الخريطة…</div>}
+      {error && <div className="earth-map-status error" role="status">تعذّر تحميل بعض أجزاء الخريطة. تحقّق من الاتصال أو جرّب مرة أخرى. {ready ? <button onClick={() => { setError(false); layerRef.current?.redraw(); }}><RotateCw size={14}/> إعادة المحاولة</button> : <span> أغلق الخريطة وأعد فتحها للمحاولة مرة أخرى.</span>}</div>}
+    </div>
+  </div>;
+}
+
+export default function EarthExplorer({ onClose }) {
+  const [consent, setConsent] = useState(false);
+  useEffect(() => { const key = e => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [onClose]);
+  return <div className="earth-overlay" role="dialog" aria-modal="true" aria-labelledby="earth-title">
+    <div className="earth-shell">
+      <header className="earth-header"><div className="earth-heading"><span className="earth-icon"><Globe2 size={22}/></span><div><span>ROOH / EARTH EXPLORER</span><h2 id="earth-title">خريطة الأرض</h2></div></div><button className="earth-close" onClick={onClose} aria-label="إغلاق خريطة الأرض"><X size={20}/></button></header>
+      <div className="earth-notice"><strong>خريطة حقيقية ثنائية الأبعاد للاستكشاف فقط.</strong> الأماكن ليست قابلة للزيارة بالشخصية داخل العالم ثلاثي الأبعاد بعد.</div>
+      {!consent ? <div className="earth-consent"><Globe2 size={42}/><span>نافذة على العالم</span><h3>استكشف أماكن حقيقية</h3><p>عند فتح الخريطة يتصل متصفحك بخوادم OpenStreetMap لتحميل الصور، وقد يرى المزوّد عنوان الإنترنت الخاص بك وعنوان الموقع. لا نطلب موقعك الجغرافي.</p><button className="primary-button" onClick={() => setConsent(true)} autoFocus>افتح الخريطة <Navigation size={17}/></button><small>الخدمة خارجية وتوافرها غير مضمون. لا توجد خرائط دون اتصال.</small></div> : <MapView/>}
+    </div>
+  </div>;
+}

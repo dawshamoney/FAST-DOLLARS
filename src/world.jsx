@@ -1,15 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Compass, Footprints, LogOut, Map as MapIcon, MessageCircle, Send, Sparkles, Users, Wind, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Compass, Footprints, Globe2, LogOut, Map as MapIcon, MessageCircle, Moon, Send, Sparkles, Sun, Users, Wind, X } from 'lucide-react';
 
+const EarthExplorer = lazy(() => import('./earth.jsx'));
 const isStaticPreview = import.meta.env.VITE_STATIC_MODE === 'true';
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-function makeAvatar(color = '#f3cda1') {
+function makeAvatar(color = '#f3cda1', outfit = '#e7ded0') {
   const group = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color, roughness: .7 });
-  const clothing = new THREE.MeshStandardMaterial({ color: '#e7ded0', roughness: .95 });
+  const clothing = new THREE.MeshStandardMaterial({ color: outfit, roughness: .95 });
   const head = new THREE.Mesh(new THREE.SphereGeometry(.28, 16, 12), skin); head.position.y = 1.52; group.add(head);
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(.29, .65, 4, 10), clothing); body.position.y = .88; group.add(body);
   const pants = new THREE.MeshStandardMaterial({ color: '#435f65', roughness: 1 });
@@ -33,10 +34,14 @@ function makeScene(canvas, state) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#bbd1db'); scene.fog = new THREE.FogExp2('#bdd1dd', .004);
   const camera = new THREE.PerspectiveCamera(52, 1, .1, 450);
   const renderer = new THREE.WebGLRenderer({canvas, antialias:true}); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
-  scene.add(new THREE.HemisphereLight('#e3efff','#4b5144',2));
+  const ambient=new THREE.HemisphereLight('#e3efff','#4b5144',2);scene.add(ambient);
   const sun=new THREE.DirectionalLight('#fff0d4',2.4);sun.position.set(-50,80,-35);scene.add(sun);
-  const root=import.meta.env.BASE_URL+'assets/world/'; let disposed=false;
-  new RGBELoader().load(root+'sky.hdr', texture=>{if(disposed){texture.dispose();return;}texture.mapping=THREE.EquirectangularReflectionMapping;scene.background=texture;scene.environment=texture;});
+  const root=import.meta.env.BASE_URL+'assets/world/'; let disposed=false,skyTexture=null;
+  new RGBELoader().load(root+'sky.hdr', texture=>{if(disposed){texture.dispose();return;}texture.mapping=THREE.EquirectangularReflectionMapping;skyTexture=texture;if(!state.night){scene.background=texture;scene.environment=texture;}});
+  const nightSky=new THREE.Color('#111329');const starPositions=[];let skySeed=319;const skyRandom=()=>{skySeed=(skySeed*16807)%2147483647;return (skySeed-1)/2147483646;};
+  for(let i=0;i<650;i++){const angle=skyRandom()*Math.PI*2, height=10+skyRandom()*170, radius=100+skyRandom()*110;starPositions.push(Math.cos(angle)*radius,height,Math.sin(angle)*radius);}
+  const starGeo=new THREE.BufferGeometry();starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:'#dce9ff',size:.65}));stars.visible=false;scene.add(stars);
+
   const texLoader=new THREE.TextureLoader();
   function groundTexture(name, color){const t=texLoader.load(root+name);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(42,42);if(color)t.colorSpace=THREE.SRGBColorSpace;return t;}
   const diffuse=groundTexture('grass-diff.jpg',true), normal=groundTexture('grass-normal.jpg',false);
@@ -88,19 +93,19 @@ function makeScene(canvas, state) {
   const arch=new THREE.Mesh(new THREE.TorusGeometry(3.1,.14,12,96,Math.PI),markerMat);arch.position.set(0,terrainHeight(0,-26)+3,-26);scene.add(arch);
   for(const side of [-1,1]){const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,3,12),stoneMat);pillar.position.set(side*3.1,terrainHeight(side*3.1,-26)+1.5,-26);scene.add(pillar);}
   for(let i=0;i<11;i++){let z=-5-i*1.75;const step=new THREE.Mesh(new THREE.BoxGeometry(1.9,.12,1.15),stoneMat);step.position.set(0,terrainHeight(0,z)+.07,z);scene.add(step);}
-  const local=makeAvatar();scene.add(local);let mixer=null,actions={},currentAction=null;
+  const local=makeAvatar(state.appearance.skin,state.appearance.outfit);scene.add(local);let mixer=null,actions={},currentAction=null;
   new GLTFLoader().load(root+'survivor.glb',gltf=>{
     if(disposed){gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});return;}
     // Keep the simpler avatar available as a fallback until the model has loaded.
     while(local.children.length){const child=local.children[0];local.remove(child);child.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}
     const model=gltf.scene;
     // Recolour the open mannequin for a calmer, human-like placeholder.
-    model.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position,colors=[];for(let i=0;i<p.count;i++){const y=p.getY(i),x=Math.abs(p.getX(i));const color=new THREE.Color(y>.65||x>.78?'#b68e79':y>-.1?'#526e72':'#323e52');colors.push(color.r,color.g,color.b);}o.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));o.material.color.set('#ffffff');o.material.vertexColors=true;o.material.roughness=.9;});
+    model.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position,colors=[];for(let i=0;i<p.count;i++){const y=p.getY(i),x=Math.abs(p.getX(i));const color=new THREE.Color(y>.65||x>.78?state.appearance.skin:y>-.1?state.appearance.outfit:'#323e52');colors.push(color.r,color.g,color.b);}o.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));o.material.color.set('#ffffff');o.material.vertexColors=true;o.material.roughness=.9;});
     local.add(model);mixer=new THREE.AnimationMixer(model);
     for(const clip of gltf.animations)if(['Idle_Loop','Walk_Loop','Jog_Fwd_Loop'].includes(clip.name))actions[clip.name]=mixer.clipAction(clip);
     currentAction=actions.Idle_Loop;currentAction?.play();
   },undefined,()=>console.warn('Avatar asset unavailable; using the fallback.'));
-  const remote=new Map(),keys=state.keys;let last=performance.now(),lastSent=0,lastPosition=0,frame;
+  const remote=new Map(),keys=state.keys;let last=performance.now(),lastSent=0,lastPosition=0,frame,lastNight=false;
   let yaw=0, zoom=9, dragging=false,lastPointerX=0;
   const pointerDown=e=>{if(e.button!==0)return;dragging=true;lastPointerX=e.clientX;canvas.setPointerCapture(e.pointerId);};
   const pointerMove=e=>{if(dragging){yaw-=(e.clientX-lastPointerX)*.006;lastPointerX=e.clientX;}};
@@ -110,7 +115,8 @@ function makeScene(canvas, state) {
   const resize=()=>{const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;camera.aspect=rect.width/rect.height;camera.updateProjectionMatrix();renderer.setSize(rect.width,rect.height,false);};const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
   const targetCamera=new THREE.Vector3(),lookTarget=new THREE.Vector3();
   function tick(now){
-    frame=requestAnimationFrame(tick);const dt=Math.min((now-last)/1000,.05);last=now;
+    frame=requestAnimationFrame(tick);const dt=Math.min((now-last)/1000,.05);last=now;if(state.paused)return;
+    if(state.night!==lastNight){lastNight=state.night;stars.visible=lastNight;scene.background=lastNight?nightSky:(skyTexture||new THREE.Color('#bbd1db'));scene.environment=lastNight?null:skyTexture;scene.fog.color.set(lastNight?'#14172d':'#bdd1dd');ambient.intensity=lastNight ? 0.8 : 2;ambient.color.set(lastNight?'#8d9dd2':'#e3efff');sun.intensity=lastNight ? 0.35 : 2.4;sun.color.set(lastNight?'#a9baff':'#fff0d4');renderer.toneMappingExposure=lastNight ? 0.8 : 1.05;}
     const dx=(keys.has('arrowright')||keys.has('d')?1:0)-(keys.has('arrowleft')||keys.has('a')?1:0);
     const dz=(keys.has('arrowdown')||keys.has('s')?1:0)-(keys.has('arrowup')||keys.has('w')?1:0);
     if(dx||dz){const len=Math.hypot(dx,dz),vx=(dx*Math.cos(yaw)+dz*Math.sin(yaw))/len,vz=(-dx*Math.sin(yaw)+dz*Math.cos(yaw))/len,speed=state.flying?10:4.6;local.position.x+=vx*dt*speed;local.position.z+=vz*dt*speed;local.rotation.y=Math.atan2(vx,vz);}
@@ -125,12 +131,12 @@ function makeScene(canvas, state) {
     renderer.render(scene,camera);
   }
   frame=requestAnimationFrame(tick);
-  return ()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',wheel);scene.traverse(o=>{if(o.isMesh||o.isPoints){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});diffuse.dispose();normal.dispose();assetTextures.forEach(t=>t.dispose());scene.background?.dispose?.();renderer.dispose();};
+  return ()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);canvas.removeEventListener('wheel',wheel);scene.traverse(o=>{if(o.isMesh||o.isPoints){o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});diffuse.dispose();normal.dispose();assetTextures.forEach(t=>t.dispose());skyTexture?.dispose();renderer.dispose();};
 }
 
-export default function World({ name, onExit }) {
-  const canvasRef=useRef(null); const state=useRef({keys:new Set(), flying:false, players:{}, id:null, socket:null});
-  const [mapOpen,setMapOpen]=useState(false); const [position,setPosition]=useState({x:0,z:0}); state.current.onPosition=setPosition;
+export default function World({ name, appearance, onExit }) {
+  const canvasRef=useRef(null); const state=useRef({keys:new Set(), flying:false, players:{}, id:null, socket:null, appearance, paused:false, night:false});
+  const [night,setNight]=useState(false); const [earthOpen,setEarthOpen]=useState(false); const [mapOpen,setMapOpen]=useState(false); const [position,setPosition]=useState({x:0,z:0}); state.current.onPosition=setPosition;
   const [online,setOnline]=useState(false); const [count,setCount]=useState(0); const [flying,setFlying]=useState(false); const [chatOpen,setChatOpen]=useState(false); const [messages,setMessages]=useState([]); const [text,setText]=useState(''); const [graphicsError,setGraphicsError]=useState(false);
   useEffect(() => {
     const s=state.current; let dispose=()=>{};
@@ -150,7 +156,7 @@ export default function World({ name, onExit }) {
         setCount(Object.keys(s.players).length);
       } catch {} };
     }
-    const down=e=>{ if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return; const key=e.key.toLowerCase(); if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key))e.preventDefault(); if(key===' '&&!e.repeat){s.flying=!s.flying;setFlying(s.flying);} else s.keys.add(key);};
+    const down=e=>{ if(s.paused)return; if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return; const key=e.key.toLowerCase(); if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key))e.preventDefault(); if(key===' '&&!e.repeat){s.flying=!s.flying;setFlying(s.flying);} else s.keys.add(key);};
     const up=e=>s.keys.delete(e.key.toLowerCase()); const blur=()=>s.keys.clear();
     window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur);
     return ()=>{socket?.close();dispose();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);};
@@ -162,12 +168,15 @@ export default function World({ name, onExit }) {
     {graphicsError && <div className="graphics-error">المتصفح لم يتمكن من تشغيل العالم ثلاثي الأبعاد. جرّب متصفحًا أو جهازًا آخر.</div>}
     <div className="world-top"><button className="world-brand" onClick={onExit}><span className="brand-mark"><Sparkles size={19}/></span><span>رُوح<small>ROOH WORLD</small></span></button><div className="world-top-center"><span className="world-live-dot"/> وادي البداية <span className="world-beta">تجربة أولية</span></div><button className="exit-button" onClick={onExit}><LogOut size={16}/> <span>مغادرة العالم</span></button></div>
     <div className="world-welcome"><span className="world-overline">مَكَانٌ لِتَكُونَ أَنْتَ</span><h1>أهلًا، {name} <span>✦</span></h1><p>أرض جديدة تنتظرك. امشِ، حلّق، واستكشف.</p><div className="connection"><span className={online?'connection-dot':'connection-dot offline'}/>{isStaticPreview ? 'تجربة فردية · اللقاء قريبًا' : online ? `متصل · ${count} في العالم` : 'غير متصل · تحقق من السيرفر'}</div></div>
+    <button className="world-day-button" onClick={()=>{state.current.night=!state.current.night;setNight(state.current.night);}} aria-pressed={night}>{night?<Sun size={17}/>:<Moon size={17}/>} {night?'وقت النهار':'وقت الليل'}</button>
     <div className="world-hint"><Compass size={17}/><span>الأسهم أو WASD للحركة · المسافة للطيران · اسحب لتدوير الكاميرا</span></div>
     <div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup',ArrowUp,'تحرك للأمام')}<div/>{moveButton('arrowleft',ArrowLeft,'تحرك لليسار')}{moveButton('arrowdown',ArrowDown,'تحرك للخلف')}{moveButton('arrowright',ArrowRight,'تحرك لليمين')}</div><button className={`fly-button ${flying?'flying':''}`} onClick={toggleFly}>{flying?<Footprints size={19}/>:<Wind size={19}/>}<span>{flying?'الهبوط':'طيران'}</span></button></div>
+    <button className="world-earth-button" onClick={()=>{state.current.keys.clear();state.current.paused=true;setEarthOpen(true);}}><Globe2 size={18}/> خريطة الأرض</button>
     <button className="world-map-button" onClick={()=>setMapOpen(!mapOpen)} aria-expanded={mapOpen}><MapIcon size={18}/> خريطة الوادي</button>
     {mapOpen && <div className="world-map-panel"><div className="world-map-head"><div><strong>وادي البداية</strong><small>منطقة خيالية قابلة للاستكشاف</small></div><button onClick={()=>setMapOpen(false)} aria-label="إغلاق الخريطة"><X size={18}/></button></div><div className="world-map-art"><div className="map-land"><span className="map-label">وَادِي الْبِدَايَة</span><span className="map-arch">✧</span><span className="map-you" style={{left:`${50+position.x/144*86}%`,top:`${50+position.z/144*86}%`}} title="موقعك"/></div></div><p>النقطة المضيئة هي موقعك · الخريطة رمزية وليست خريطة الأرض.</p></div>}
     {!isStaticPreview && <div className="world-actions"><button onClick={()=>setChatOpen(!chatOpen)} aria-label="المحادثة"><MessageCircle size={20}/><span>المحادثة</span></button><div className="people-indicator"><Users size={18}/><span>{count}</span></div></div>}
     {chatOpen && <div className="chat-panel"><div className="chat-heading"><div><strong>حديث العالم</strong><small>الرسائل مؤقتة ومرئية للجميع</small></div><button onClick={()=>setChatOpen(false)} aria-label="إغلاق المحادثة"><X size={18}/></button></div><div className="chat-messages">{messages.length===0?<p className="chat-empty">ابدأ حديثًا لطيفًا مع الموجودين. لا تشارك بيانات شخصية.</p>:messages.map((m,i)=><div className="chat-message" key={i}><strong>{m.name}</strong><p>{m.text}</p></div>)}</div><form className="chat-form" onSubmit={send}><input maxLength="160" value={text} onChange={e=>setText(e.target.value)} placeholder="اكتب رسالة..." aria-label="رسالتك"/><button type="submit" disabled={!online} aria-label="إرسال"><Send size={17}/></button></form></div>}
+    {earthOpen && <Suspense fallback={<div className="earth-loading">جارٍ تجهيز مستكشف الأرض…</div>}><EarthExplorer onClose={()=>{state.current.paused=false;setEarthOpen(false);}}/></Suspense>}
     <div className="world-disclaimer">وادي خيالي وتجربة أولية · الشخصية لا تمثّل صورتك الحقيقية</div>
   </div>;
 }
