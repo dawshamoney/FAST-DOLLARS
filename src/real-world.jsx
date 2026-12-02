@@ -1,12 +1,13 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Globe2, LogOut, Footprints, Wind, Plus, Minus, Eye, UserRound, FastForward } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Globe2, LogOut, Footprints, Wind, Plus, Minus, Eye, UserRound, FastForward, CarFront } from 'lucide-react';
 import { makeProjection, fetchElevation } from './vendor/opengeoworld/data.js';
 import { fetchOSMVectorTiles, VECTOR_TILES_ATTRIBUTION } from './vendor/opengeoworld/vectortiles.js';
 import { buildModel } from './vendor/opengeoworld/mesh.js';
 import { createNavigation } from './navigation.js';
 import { findStreetSpawn } from './spawn.js';
+import { stepCar, carClear, findCarPlacement, findCarExit } from './driving.js';
 import { createElevationFrame } from './elevation-frame.js';
 import { disposeMeshes } from './dispose-meshes.js';
 import { createEnvironment, animateWater } from './environment.js';
@@ -66,6 +67,38 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
     return { name: 'موقعك الحالي', lat, lng };
   };
   const keys = state.keys; let yaw = data.initialYaw || 0, pitch = .28, distance = 8, dragging = false, pointerX = 0, pointerY = 0, frame, last = performance.now(), lastReport = 0, metresWalked = 0;
+  let car = null, carModel = null;
+  const carRoot = new THREE.Group(); carRoot.visible = false; scene.add(carRoot);
+  const disposeCarTextures = root => { const textures=new Set(); root.traverse(o => { for(const m of (Array.isArray(o.material) ? o.material : [o.material])) for(const value of Object.values(m || {})) if(value?.isTexture) textures.add(value); }); textures.forEach(t => t.dispose()); };
+  function loadCar() {
+    // A fallback keeps the control usable while the CC0 model loads.
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.9,1,4.1), new THREE.MeshStandardMaterial({color:'#395b6b',roughness:.45,metalness:.2})); body.position.y=.65; carRoot.add(body);
+    new GLTFLoader().load(`${assetRoot}vehicle/sedan.glb`, gltf => {
+      if(disposed) {disposeCarTextures(gltf.scene); disposeMeshes(gltf.scene); return;}
+      carRoot.remove(body); disposeMeshes(body); carModel=gltf.scene;
+      carModel.scale.set(1.25,1.2,1.6); carRoot.add(carModel);
+    },undefined,()=>console.warn('Vehicle model unavailable; using the fallback.'));
+  }
+  state.toggleVehicle = () => {
+    if(state.paused) return;
+    if(state.flying) { state.onHint?.('اهبط أولًا قبل استخدام السيارة.'); return; }
+    if(state.driving) {
+      if(Math.abs(car.speed)>1.5) { state.onHint?.('اهدأ أو توقف قبل النزول من السيارة.'); return; }
+      const exit=findCarExit(car,data.navigation);
+      if(!exit) {state.onHint?.('لا يوجد مكان آمن للنزول هنا.');return;}
+      state.driving=false;car.speed=0;local.position.x=exit.x;local.position.z=exit.z;
+      local.position.y=data.ground(exit.x,-exit.z);state.onCar?.('parked');state.onSpeed?.(0);return;
+    }
+    if(!car || Math.hypot(car.x-local.position.x,car.z-local.position.z)>7) {
+      const placement=findCarPlacement(local.position.x,local.position.z,yaw,data.navigation);
+      if(!placement) { state.onHint?.('لا يوجد مكان آمن للسيارة هنا؛ جرّب قرب طريق واسع.'); return; }
+      car=placement;carRoot.visible=true;if(!carRoot.children.length)loadCar();state.onCar?.('parked');
+      state.onHint?.('السيارة بجوارك. اضغط اركب السيارة.');return;
+    }
+    if(!carClear(data.navigation,car.x,car.z,car.heading)) {state.onHint?.('المكان حول السيارة غير آمن.');return;}
+    state.driving=true;state.firstPerson=false;state.onFirstPerson?.(false);yaw=car.heading;pitch=.28;distance=Math.max(distance,11);
+    local.position.x=car.x;local.position.z=car.z;state.onCar?.('driving');state.onHint?.('استخدم الأسهم للقيادة والتوجيه.');
+  };
   camera.position.set(local.position.x, local.position.y + 4, local.position.z + distance);
   const down = e => { if (e.button !== 0) return; dragging = true; pointerX = e.clientX; pointerY = e.clientY; canvas.setPointerCapture(e.pointerId); };
   const move = e => { if (!dragging) return; yaw -= (e.clientX - pointerX) * .006; pitch = clamp(pitch + (e.clientY - pointerY) * .005, state.firstPerson ? -1.05 : .08, 1.15); pointerX = e.clientX; pointerY = e.clientY; };
@@ -82,13 +115,22 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
     const dz = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0);
     const navigation = data.navigation;
     if (state.flying) { const altitude = clamp(state.altitude + ((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * dt * 8, 2, 85); if (!navigation.blocked(local.position.x, local.position.z, altitude, true)) state.altitude = altitude; }
-    if (dx || dz) {
+    if (state.driving && car) {
+      const before=car; car=stepCar(car,{throttle:-dz,steering:dx},dt,navigation);
+      metresWalked += Math.hypot(car.x-before.x,car.z-before.z);
+      local.position.x=car.x;local.position.z=car.z;yaw=car.heading;
+      carModel?.traverse(o => { if(o.name.startsWith('wheel-')) o.rotation.x += car.speed * dt / .34; });
+    } else if (dx || dz) {
       const len = Math.hypot(dx, dz), vx = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / len, vz = (-dx * Math.sin(yaw) + dz * Math.cos(yaw)) / len;
       const speed = state.flying ? (keys.has('shift') ? 18 : 12) : (keys.has('shift') ? 7.5 : 4.5), nx = local.position.x + vx * dt * speed, nz = local.position.z + vz * dt * speed;
       const next = navigation.move(local.position.x, local.position.z, nx - local.position.x, nz - local.position.z, state.flying ? state.altitude : 0, state.flying);
       metresWalked += Math.hypot(next.x - local.position.x, next.z - local.position.z);
       local.position.x = next.x; local.position.z = next.z;
       local.rotation.y = Math.atan2(vx, vz);
+    }
+    if(car) {
+      carRoot.visible = Math.hypot(car.x,car.z) < RADIUS + 10;
+      carRoot.position.set(car.x,data.ground(car.x,-car.z),car.z); carRoot.rotation.y=car.heading+Math.PI;
     }
     const targetY = data.ground(local.position.x, -local.position.z) + (state.flying ? state.altitude : 0);
     local.position.y += (targetY - local.position.y) * Math.min(dt * 5, 1);
@@ -103,7 +145,7 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
       const safeDistance = navigation.cameraDistance(local.position.x, local.position.z, local.position.y + 1.4, dirX, dirY, dirZ, distance, data.ground);
       cameraTarget.set(local.position.x + dirX * safeDistance, local.position.y + 1.4 + dirY * safeDistance, local.position.z + dirZ * safeDistance);
       camera.position.copy(cameraTarget); camera.lookAt(local.position.x, local.position.y + 1.4, local.position.z);
-      local.visible = safeDistance > 1.5;
+      local.visible = !state.driving && safeDistance > 1.5;
     }
     if (mixer) { mixer.update(dt); const next = dx || dz ? (keys.has('shift') && !state.flying ? run || walk : walk) : idle; if (next && next !== current) { next.reset().fadeIn(.2).play(); current?.fadeOut(.2); current = next; } }
     if (now - lastReport > 250) {
@@ -112,6 +154,8 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
       canvas.dataset.position = `${local.position.x.toFixed(2)},${local.position.z.toFixed(2)}`;
       canvas.dataset.geographic = `${lat.toFixed(6)},${lon.toFixed(6)}`;
       canvas.dataset.neighbourhoods = String(chunks);
+      canvas.dataset.vehicle = state.driving ? 'driving' : car ? 'parked' : 'none';
+      if(state.driving) state.onSpeed?.(Math.round(Math.abs(car.speed)*3.6));
       state.onDistance?.(Math.floor(metresWalked));
       // One request at a time, retry slowly on failure; the old collision boundary stays active.
       if (!streaming && now >= retryAt && Math.hypot(local.position.x, local.position.z) > STREAM_DISTANCE) {
@@ -124,10 +168,12 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
             const [x, north] = next.proj.toLocal(currentLat, currentLon);
             const z = -north;
             // Never teleport the player or replace collision data under their feet.
-            if (next.navigation.blocked(x, z, state.flying ? state.altitude : 0, state.flying)) {
+            if (next.navigation.blocked(x, z, state.flying ? state.altitude : 0, state.flying) || (state.driving && !carClear(next.navigation,x,z,car.heading))) {
               disposeMeshes(next.group); throw new Error('new neighbourhood does not contain a safe player position');
             }
-            const old = data; scene.remove(old.group); data = next;
+            const old = data;
+            if(car) { const [carLat,carLon]=old.proj.toLatLon(car.x,-car.z); const [carX,carNorth]=next.proj.toLocal(carLat,carLon); car.x=carX;car.z=-carNorth; }
+            scene.remove(old.group); data = next;
             local.position.x = x; local.position.z = z;
             local.position.y = next.ground(x, -z) + (state.flying ? state.altitude : 0);
             dressNeighbourhood(next); scene.add(next.group); disposeMeshes(old.group); chunks++;
@@ -147,7 +193,7 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
     renderer.render(scene, camera);
   }
   frame = requestAnimationFrame(tick);
-  return () => { disposed = true; state.canLand = null; state.currentPlace = null; cancelAnimationFrame(frame); observer.disconnect(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel); environment.dispose(); disposeMeshes(scene); paving.dispose(); pavingNormal.dispose(); renderer.dispose(); };
+  return () => { disposed = true; state.toggleVehicle = null; state.canLand = null; state.currentPlace = null; if(carModel) disposeCarTextures(carModel); cancelAnimationFrame(frame); observer.disconnect(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel); environment.dispose(); disposeMeshes(scene); paving.dispose(); pavingNormal.dispose(); renderer.dispose(); };
 }
 
 export default function RealWorld({ destination, appearance, onExit, onTravel }) {
@@ -163,15 +209,22 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
   state.current.onStats = setStats;
   const [attempt, setAttempt] = useState(0);
   const [flying, setFlying] = useState(false);
+  const [carStatus, setCarStatus] = useState('none');
+  const [carSpeed, setCarSpeed] = useState(0);
+  state.current.onCar = setCarStatus;
+  state.current.onSpeed = setCarSpeed;
   const [firstPerson, setFirstPerson] = useState(false);
+  state.current.onFirstPerson = setFirstPerson;
   const [earth, setEarth] = useState(false);
   const [overview, setOverview] = useState(false);
   const [overviewPlace, setOverviewPlace] = useState(null);
   const [hint, setHint] = useState('');
   const hintTimer = useRef(null);
-  const toggleView = () => { state.current.firstPerson = !state.current.firstPerson; setFirstPerson(state.current.firstPerson); };
+  state.current.onHint = message => { setHint(message); clearTimeout(hintTimer.current); hintTimer.current = setTimeout(() => setHint(''), 3500); };
+  const toggleView = () => { if(state.current.driving) return; state.current.firstPerson = !state.current.firstPerson; setFirstPerson(state.current.firstPerson); };
   const toggleFlight = () => {
     const s = state.current;
+    if(s.driving) { s.onHint?.('انزل من السيارة أولًا.'); return; }
     if (s.flying && !s.canLand?.()) {
       setHint('لا يمكن الهبوط هنا؛ ابتعد عن الماء والمباني أولًا.');
       clearTimeout(hintTimer.current); hintTimer.current = setTimeout(() => setHint(''), 3500);
@@ -182,7 +235,7 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
 
   useEffect(() => {
     const s = state.current; let canceled = false, dispose = null;
-    s.keys.clear(); s.flying = false; s.firstPerson = false; setFirstPerson(false); s.altitude = 14; s.paused = false; s.zoomDelta = 0; setFlying(false); setError(''); setStats(null); setWalked(0); setStreamStatus('');
+    s.keys.clear(); s.flying = false; s.driving = false; setCarStatus('none'); setCarSpeed(0); s.firstPerson = false; setFirstPerson(false); s.altitude = 14; s.paused = false; s.zoomDelta = 0; setFlying(false); setError(''); setStats(null); setWalked(0); setStreamStatus('');
     setStatus('نحمّل بيانات الشوارع والمباني للمنطقة المختارة…');
     const elevationFrame = createElevationFrame();
     const loadNeighbourhood = async (lat, lon) => {
@@ -211,7 +264,7 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
         setStatus('');
       } catch (e) { console.error('Unable to build the geographic scene', e); if (!canceled) { setStatus(''); setError(e.message === 'no-data' ? 'لا توجد بيانات كافية لهذا الموضع. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : e.message === 'no-spawn' ? 'لم نجد نقطة آمنة للبدء هنا. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : /webgl|graphics context/i.test(e.message) ? 'المتصفح لم يتمكن من تشغيل الرسومات ثلاثية الأبعاد. جرّب متصفحًا أحدث أو جهازًا آخر.' : 'لم نتمكن من جلب بيانات المكان. قد تكون خدمة الخرائط غير متاحة أو محجوبة؛ تحقق من الاتصال ثم حاول مرة أخرى.'); } }
     })();
-    const keyDown = e => { if (s.paused || ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return; const key = e.key.toLowerCase(); if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault(); if (key === ' ' && !e.repeat) { if (s.canLand) toggleFlight(); } else if (key === 'v' && !e.repeat) toggleView(); else s.keys.add(key); };
+    const keyDown = e => { if (s.paused || ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return; const key = e.key.toLowerCase(); if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault(); if (key === ' ' && !e.repeat) { if (s.canLand) toggleFlight(); } else if (key === 'v' && !e.repeat) toggleView(); else if (key === 'f' && !e.repeat) s.toggleVehicle?.(); else s.keys.add(key); };
     const keyUp = e => s.keys.delete(e.key.toLowerCase()), blur = () => s.keys.clear();
     const currentCanvas = canvas.current;
     const contextLost = e => { e.preventDefault(); s.paused = true; s.keys.clear(); setStatus(''); setStats(null); setError('المتصفح أوقف الرسومات ثلاثية الأبعاد. حاول إعادة تشغيل المشهد أو افتحه من متصفح أو جهاز آخر.'); };
@@ -226,9 +279,10 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
     <div className="world-top"><button className="world-brand" onClick={onExit}><span className="brand-mark">✦</span><span>رُوح<small>ROOH WORLD</small></span></button><div className="world-top-center">{destination.name} <span className="world-beta">منطقة تجريبية</span></div><button className="exit-button" onClick={onExit} aria-label="العودة للوادي"><LogOut size={16}/><span>العودة للوادي</span></button></div>
     {status && <div className="real-status" role="status"><span className="real-spinner"/>{status}<small>تُحمَّل المنطقة حولك، وقد يستغرق ذلك وقتًا.</small></div>}
     {error && <div className="real-error" role="alert"><strong>تعذّر بناء المكان</strong><p>{error}</p><div><button onClick={() => setAttempt(n => n + 1)}>إعادة المحاولة</button><button onClick={() => { state.current.paused = true; setEarth(true); }}>اختر مكانًا آخر</button><button onClick={onExit}>العودة للوادي</button></div></div>}
-    {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>خرائط متدفقة · مبانٍ مولّدة، وليست تصويرًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه · تحركت {walked} م{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><details className="real-help"><summary>طريقة التحكم</summary><p>WASD أو الأسهم للحركة · Shift للسرعة · V للمنظور · المسافة للطيران · E و Q للارتفاع. اسحب لتدوير الكاميرا، واضغط مطولًا على الأسهم للمشي.</p><p>السماء والشمس تقريبيتان حسب وقت الجهاز والمكان، والماء محاكاة بصرية وليسا طقسًا مباشرًا.</p></details><div className="real-touch-hint">اضغط مطولًا على الأسهم للحركة · اسحب المشهد لتدوير الكاميرا</div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div>{moveButton('shift', FastForward, 'اضغط مطولًا للسرعة')}<button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · <a href={`${import.meta.env.BASE_URL}assets/terrain-attribution.html`} target="_blank" rel="noreferrer">مصادر التضاريس</a> عند توفرها · OpenGeoWorld</div></>}
+    {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>خرائط متدفقة · مبانٍ مولّدة، وليست تصويرًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه · تحركت {walked} م{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><details className="real-help"><summary>طريقة التحكم</summary><p>WASD أو الأسهم للحركة والقيادة · F للسيارة · Shift للسرعة · V للمنظور · المسافة للطيران · E و Q للارتفاع. اسحب لتدوير الكاميرا، واضغط مطولًا على الأسهم للمشي.</p><p>السماء والشمس تقريبيتان حسب وقت الجهاز والمكان، والماء محاكاة بصرية وليسا طقسًا مباشرًا.</p></details><div className="real-touch-hint">اضغط مطولًا على الأسهم للحركة · اسحب المشهد لتدوير الكاميرا</div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div>{moveButton('shift', FastForward, 'اضغط مطولًا للسرعة')}<button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · <a href={`${import.meta.env.BASE_URL}assets/terrain-attribution.html`} target="_blank" rel="noreferrer">مصادر التضاريس</a> عند توفرها · OpenGeoWorld</div></>}
     {stats && streamStatus && <div className="real-stream" role="status">{streamStatus}</div>}
-    {stats && <button className="real-view-button" aria-pressed={firstPerson} onClick={toggleView}>{firstPerson ? <UserRound size={16}/> : <Eye size={16}/>} {firstPerson ? 'منظور الشخصية' : 'منظور العين'}</button>}
+    {stats && <button className="real-car-button" onClick={() => state.current.toggleVehicle?.()}><CarFront size={16}/>{carStatus === 'driving' ? `انزل من السيارة · ${carSpeed} كم/س` : carStatus === 'parked' ? 'اركب / استدعِ السيارة' : 'استدعِ سيارة'}</button>}
+    {stats && !state.current.driving && <button className="real-view-button" aria-pressed={firstPerson} onClick={toggleView}>{firstPerson ? <UserRound size={16}/> : <Eye size={16}/>} {firstPerson ? 'منظور الشخصية' : 'منظور العين'}</button>}
     {stats && !firstPerson && <div className="real-zoom" aria-label="التحكم في الكاميرا"><button aria-label="قرّب الكاميرا" onClick={() => { state.current.zoomDelta -= 2; }}><Plus size={18}/></button><button aria-label="أبعد الكاميرا" onClick={() => { state.current.zoomDelta += 2; }}><Minus size={18}/></button></div>}
     {stats && <button className="city-overview-button" onClick={() => { state.current.keys.clear(); state.current.paused = true; setOverviewPlace(state.current.currentPlace?.() || destination); setOverview(true); }}><Globe2 size={16}/> استعرض المدينة ثلاثي الأبعاد</button>}
     {overview && <Suspense fallback={<div className="earth-loading">جارٍ تجهيز استعراض المدينة…</div>}><CityMap destination={overviewPlace || destination} onClose={() => { state.current.paused = false; setOverview(false); }} onWalk={place => { setOverview(false); onTravel(place); }}/></Suspense>}

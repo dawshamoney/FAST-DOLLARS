@@ -79,3 +79,6 @@
 }
 .coordinate-entry{margin-top:14px;width:min(440px,100%);border:1px solid #b6a8df66;border-radius:6px;padding:10px;text-align:right;background:#100b2a88;font-size:12px}.coordinate-entry summary{cursor:pointer;color:#d9faff}.coordinate-entry form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}.coordinate-entry label{display:grid;gap:4px;color:#d5cde6}.coordinate-entry input{width:100%;min-width:0;border:1px solid #b6a8df77;background:#120d27;color:white;border-radius:4px;padding:8px}.coordinate-entry form button{grid-column:1/-1;margin:0;padding:8px;border:0;border-radius:4px;background:#aaf1f7;color:#101027;font-weight:700}.coordinate-entry form small{grid-column:1/-1;margin:0;color:#ffd0bb}
 .earth-consent:has(.coordinate-entry[open]){justify-content:flex-start}
+.real-car-button{position:absolute;left:48px;bottom:270px;display:flex;align-items:center;gap:7px;border:1px solid #8edeea;background:#193e4bdd;color:#fff;padding:10px 12px;border-radius:5px;font-size:12px;z-index:2}
+@media(max-width:650px){.real-car-button{left:20px;bottom:350px;font-size:11px;padding:9px}}
+@media(max-height:500px){.real-car-button{left:50%;top:88px;bottom:auto;transform:translateX(-50%)}}

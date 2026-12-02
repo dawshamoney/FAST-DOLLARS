@@ -5,7 +5,7 @@ import { readFile, stat } from 'node:fs/promises';
 // Check the self-hosted character and scenery are actually packaged for Pages.
 test('world assets and avatar animation clips are present', async () => {
   const root = new URL('../public/assets/world/', import.meta.url);
-  for (const file of ['paving-diff.jpg', 'paving-normal.jpg', 'sky.hdr', 'grass-diff.jpg', 'grass-normal.jpg', 'island_tree_01.glb', 'island_tree_02.glb', 'LICENSE-avatar.txt']) {
+  for (const file of ['paving-diff.jpg', 'paving-normal.jpg', 'sky.hdr', 'grass-diff.jpg', 'grass-normal.jpg', 'island_tree_01.glb', 'island_tree_02.glb', 'LICENSE-avatar.txt', 'vehicle/sedan.glb', 'vehicle/Textures/colormap.png', 'vehicle/README.txt']) {
     assert.ok((await stat(new URL(file, root))).size > 0, file);
   }
   const buffer = await readFile(new URL('survivor.glb', root));

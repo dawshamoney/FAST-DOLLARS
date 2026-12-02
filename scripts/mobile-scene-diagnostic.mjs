@@ -27,7 +27,7 @@ try {
   await page.waitForTimeout(600); assert.equal(await canvas.getAttribute('data-geographic'),after,'avatar stops after release');
   await page.getByRole('button',{name:'منظور العين'}).tap(); assert.equal(await page.getByRole('button',{name:'منظور الشخصية'}).getAttribute('aria-pressed'),'true');
   await page.getByRole('button',{name:'طيران'}).tap(); await page.getByRole('button',{name:'ارتفاع'}).waitFor();
-  for (const name of ['ارتفاع','انخفاض','تحرك للأمام','اختر مكانًا','استعرض المدينة ثلاثي الأبعاد']) {
+  for (const name of ['ارتفاع','انخفاض','تحرك للأمام','اختر مكانًا','استعرض المدينة ثلاثي الأبعاد','استدعِ سيارة']) {
     const b=page.getByRole('button',{name}), box=await b.boundingBox();assert.ok(box && box.x>=0 && box.y>=0 && box.x+box.width<=width && box.y+box.height<=height,`${name} must fit in viewport`);
     const hit=await b.evaluate((element,{x,y})=>element===document.elementFromPoint(x,y)?.closest('button'),{x:box.x+box.width/2,y:box.y+box.height/2});
     assert.ok(hit,`${name} is unobstructed`);

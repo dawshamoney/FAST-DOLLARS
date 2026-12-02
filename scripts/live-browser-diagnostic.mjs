@@ -37,6 +37,12 @@ try {
     if (await avatar.getAttribute('data-position') !== before) { moved = true; break; }
   }
   if (!moved) throw new Error('Character did not change position in any direction');
+  await page.getByRole('button', {name:'استدعِ سيارة'}).click();
+  if (!await page.getByRole('button',{name:'اركب / استدعِ السيارة'}).count()) throw new Error('Could not summon car at live Alexandria spawn');
+  await page.getByRole('button',{name:'اركب / استدعِ السيارة'}).click();
+  if (!await page.getByRole('button',{name:/انزل من السيارة/}).count()) throw new Error('Could not enter car at live Alexandria spawn');
+  await page.getByRole('button',{name:/انزل من السيارة/}).click();
+  if (!await page.getByRole('button',{name:'اركب / استدعِ السيارة'}).count()) throw new Error('Could not exit car at live Alexandria spawn');
   await page.getByRole('button', {name:'طيران'}).click();
   if (!await page.getByRole('button',{name:'الهبوط'}).count()) throw new Error('Flight control did not switch');
   await page.getByRole('button', {name:'الهبوط'}).click();
