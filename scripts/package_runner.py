@@ -4,7 +4,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
 folder = root / 'procedural-runner'
-files = ['SKILL.md', 'requirements.txt', 'scripts/render.py']
+files = ['SKILL.md', 'requirements.txt', 'scripts/render.py', 'examples/spirit-journey.json']
 out = root / 'procedural-runner-draft.zip'
 with ZipFile(out, 'w', ZIP_DEFLATED) as z:
     for name in files:

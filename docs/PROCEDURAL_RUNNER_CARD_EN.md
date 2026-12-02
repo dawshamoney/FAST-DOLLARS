@@ -1,22 +1,13 @@
-# Agent Card draft: Procedural 3D Runner
+# Agent Card — working draft, not for submission
 
-**Status:** Local prototype tested; not tested on Capafy, not submitted, and not approved. Do not claim guaranteed availability or acceptance.
+**Status:** experimental local prototype, not tested in Capafy, not approved or listed. The user has not accepted this quality as the final product.
 
-**Short description:** Create a short, silent video of a fictional low-poly 3D runner in a template city. Pick a color, setting and format. This is procedural animation, not an AI video model.
+**Short description:** Produce a short silent low-poly animation from preset fictional characters, environments and actions. This is not text-to-video AI.
 
-## Description
+Select 1–3 sequential shots, totaling up to 12 seconds: fictional hero, robot or spirit; neon city, sunset, forest or space; running, walking, floating or idle motion; and three colors. Vertical 480×854 or horizontal 854×480 at 24 fps, with an optional short ASCII title. The characters and scenery are simple procedural geometry. A spirit has no legs. The MP4 has no audio. No arbitrary characters, photo inputs, Arabic titles, photorealism, or free-form scene generation are supported.
 
-Create a short animated video featuring an original fictional character running through a stylized 3D city. Choose a neon or sunset setting, outfit color, portrait or landscape format, and a duration from 2 to 8 seconds. Add an optional short English title.
+**Example test case (not yet run on Capafy):** Input: “Create a vertical video with a purple spirit floating in a forest for 2 seconds, then a teal robot walking in space for 2 seconds, titled SPIRIT JOURNEY.” Expected: a delivered, silent 4-second 480×854 MP4 with both preset scenes, plus a text summary identifying the preset and silent limitations.
 
-The output is a silent MP4. The character's limbs and background move: this is a template-based 3D animation, not a zoom over a still image. It does not create a character from a photo, generate arbitrary scenes, produce voice or music, or imitate real people. Results are deliberately simple, low-poly animation.
+**Data:** The renderer does not call external services or request photos. Capafy and the configured language model process the conversation under their own policies; verify and disclose actual providers before listing. Do not include credentials.
 
-**Example:** “Make a 4-second vertical neon city runner with a teal outfit and the title NEON RUNNER.”
-
-**Privacy:** The renderer itself uses no external generation service and requires no user images. Capafy and its configured language model may process the conversation under their own policies. Disclose the actual model providers when configuring the Agent.
-
-## Before listing
-
-- Test the actual package in Capafy's environment and confirm dependency installation, output attachment, execution limits, and safety.
-- Check FFmpeg, x264, and bundled binary distribution and licensing obligations. The FFmpeg binary used in local testing has GPL enabled.
-- Validate platform fees and actual LLM charges; free source code does not mean free hosting or unlimited usage.
-- Do not imply this is generative AI, photorealistic, customizable beyond its documented options, or guaranteed to be approved.
+**Release blockers:** Verify an end-to-end clean Agent Client and Capafy sandbox run, dependency installation, attachment delivery, resource limits, platform safety, content rules, third-party licenses including the GPL-enabled FFmpeg/x264 binary, and sustainable pricing. Any future external API must have consent, accurate provider and data disclosures and separately verified commercial rights, availability and costs.

@@ -1,21 +1,19 @@
-# FAST-DOLLARS — Procedural 3D Runner
+# FAST-DOLLARS — fictional animation research
 
-## New fictional animation prototype
+`procedural-runner/` is an **experimental** CPU-based low-poly animation renderer: 4 preset environments, 3 fictional characters, 4 motions and up to 3 short shots. It produces a silent MP4, not an arbitrary AI-generated video or photo-to-video. The user has not accepted this prototype's limited quality as the desired end product. `samples/spirit-journey-demo.mp4` is a real four-second multi-shot render.
 
-`procedural-runner/` renders a **real silent MP4 with an animated, fictional low-poly 3D runner** and scrolling city, using CPU-based Python/Pillow drawing and FFmpeg. It accepts limited preset choices and short Latin text; it is **not generative AI**, not photo-to-video, does not replicate people, and cannot create arbitrary scenes. The sample `samples/procedural-runner-demo.mp4` is a real 4-second render.
+It is not ready to sell: Capafy execution, commercial terms, safety, and FFmpeg/x264 distribution obligations remain unverified. The tested FFmpeg binary reports GPL enabled. No external generation service is integrated, and free code does not imply free unlimited cloud use.
 
-This is a local prototype, not a completed Capafy release. Capafy runtime execution, output delivery, platform review, commercial terms and FFmpeg/x264 distribution obligations remain unverified. The tested FFmpeg binary reports GPL enabled. Free code does not imply unlimited free platform or model usage.
-
-- `procedural-runner/SKILL.md`, `requirements.txt`, `scripts/render.py` — the new draft package.
-- `procedural-runner-draft.zip` — generated package to review, **not ready to submit**.
-- `docs/PROCEDURAL_RUNNER_AR.md`, `docs/PROCEDURAL_RUNNER_CARD_EN.md` — actual capabilities and release caveats.
-- `tests/test_procedural_runner.py` — real local MP4 render tests.
-- `docs/CAPAFY_REVIEW_BLOCKERS_AR.md` — platform policy concerns about real-person synthetic content.
+- `procedural-runner/` — Skill instructions, dependencies, renderer, and sample scene.
+- `procedural-runner-draft.zip` — exact local draft package, **not a submission**.
+- `docs/PROCEDURAL_RUNNER_AR.md` and `docs/PROCEDURAL_RUNNER_CARD_EN.md` — current features, honest card and limitations.
+- `docs/CAPAFY_SALE_AND_ROADMAP_AR.md` — Capafy process, fees, candidates and release plan.
+- `tests/test_procedural_runner.py` — local MP4 and validation tests.
 
 ## Tests
 
-Install `procedural-runner/requirements.txt` in an isolated Python environment, then run `python -m unittest discover -s tests -p 'test_*.py' -v` and `python tests/validate_package.py`. The procedural tests actually render video; older provider integration tests are mocks. No paid API is called.
+Install `procedural-runner/requirements.txt` in an isolated Python environment, then run `python -m unittest discover -s tests -p 'test_*.py' -v` and `python tests/validate_package.py`. The procedural tests render video; older provider integration tests are mocks. No paid API is called.
 
 ## Earlier drafts
 
-`fictional-motion-poster/` generates only camera movement over a still image; `cinematic-character-video/` and `prototype/` are earlier research drafts. None are approved for Capafy. Do not publish claims that the new Agent generates a realistic moving scene from a user's picture.
+`fictional-motion-poster/` produces camera movement over a still and was rejected; `cinematic-character-video/` and `prototype/` are older research drafts. None are approved for Capafy.

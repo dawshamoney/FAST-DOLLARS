@@ -1,0 +1,8 @@
+{
+  "layout": "vertical",
+  "title": "SPIRIT JOURNEY",
+  "shots": [
+    {"world": "forest", "character": "spirit", "action": "float", "color": "purple", "duration": 2},
+    {"world": "space", "character": "robot", "action": "walk", "color": "teal", "duration": 2}
+  ]
+}
