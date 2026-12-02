@@ -37,6 +37,8 @@ jobs:
         run: npm install --no-save --package-lock=false playwright-core
       - name: Check production startup and recovery
         run: node scripts/browser-recovery-diagnostic.mjs
+      - name: Check streamed neighbourhoods in browser
+        run: node scripts/streaming-browser-diagnostic.mjs
       - name: Try live Alexandria in a real browser
         id: live_map
         continue-on-error: true

@@ -10,19 +10,30 @@ import { loadFacadeLibrary } from './vendor/opengeoworld/facades.js';
 
 const EarthExplorer = lazy(() => import('./earth.jsx'));
 const CityMap = lazy(() => import('./city-map.jsx'));
-const RADIUS = 250; // bounded area around the chosen point; it is not an Earth-scale streaming world.
+const RADIUS = 250; // The currently loaded neighbourhood; new neighbourhoods replace it as you move.
+const STREAM_DISTANCE = 100;
+const STREAM_RETRY_MS = 12000;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
 function disposeMeshes(root) {
+  const materialsSeen = new Set(), texturesSeen = new Set();
   root.traverse(o => {
     if (!o.isMesh && !o.isPoints) return;
     o.geometry?.dispose();
     const materials = Array.isArray(o.material) ? o.material : [o.material];
-    materials.forEach(m => m?.dispose());
+    materials.forEach(m => {
+      if (!m || materialsSeen.has(m)) return;
+      materialsSeen.add(m);
+      // Generated canvas maps belong to this neighbourhood; downloaded facade maps
+      // are shared by the library and must remain alive for the next neighbourhood.
+      for (const value of Object.values(m)) if (value?.isCanvasTexture && !texturesSeen.has(value)) { texturesSeen.add(value); value.dispose(); }
+      m.dispose();
+    });
   });
 }
 
-function renderCity(canvas, data, state, appearance) {
+function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
+  let data = initialData, streaming = false, disposed = false, retryAt = 0, chunks = 1;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#b5c9d7'); scene.fog = new THREE.Fog('#b5c9d7', 260, 850);
   scene.add(new THREE.HemisphereLight('#e5f1ff', '#89928a', 2.1));
   const sun = new THREE.DirectionalLight('#fff2dc', 2.1); sun.position.set(-80, 140, 60); scene.add(sun);
@@ -33,7 +44,7 @@ function renderCity(canvas, data, state, appearance) {
   local.position.set(data.spawn.x, data.spawn.y - 1, data.spawn.z);
   // An inexpensive fallback remains usable if the larger character cannot be loaded.
   const fallback = new THREE.Mesh(new THREE.CapsuleGeometry(.23, .9, 4, 8), new THREE.MeshStandardMaterial({color: appearance.outfit})); fallback.position.y = .8; local.add(fallback);
-  let mixer, idle, walk, current; let disposed = false;
+  let mixer, idle, walk, current;
   new GLTFLoader().load(`${import.meta.env.BASE_URL}assets/world/survivor.glb`, gltf => {
     if (disposed) { disposeMeshes(gltf.scene); return; }
     local.remove(fallback); disposeMeshes(fallback);
@@ -48,8 +59,11 @@ function renderCity(canvas, data, state, appearance) {
     if (idleClip) idle = mixer.clipAction(idleClip); if (walkClip) walk = mixer.clipAction(walkClip); current = idle; current?.play();
   }, undefined, () => console.warn('Character model unavailable; using the fallback.'));
 
-  const navigation = data.navigation;
-  state.canLand = () => !navigation.blocked(local.position.x, local.position.z);
+  state.canLand = () => !data.navigation.blocked(local.position.x, local.position.z);
+  state.currentPlace = () => {
+    const [lat, lng] = data.proj.toLatLon(local.position.x, -local.position.z);
+    return { name: 'موقعك الحالي', lat, lng };
+  };
   const keys = state.keys; let yaw = 0, pitch = .28, distance = 8, dragging = false, pointerX = 0, pointerY = 0, frame, last = performance.now(), lastReport = 0, metresWalked = 0;
   camera.position.set(local.position.x, local.position.y + 4, local.position.z + distance);
   const down = e => { if (e.button !== 0) return; dragging = true; pointerX = e.clientX; pointerY = e.clientY; canvas.setPointerCapture(e.pointerId); };
@@ -65,6 +79,7 @@ function renderCity(canvas, data, state, appearance) {
     if (state.zoomDelta) { distance = clamp(distance + state.zoomDelta, 3, 18); state.zoomDelta = 0; }
     const dx = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0);
     const dz = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0);
+    const navigation = data.navigation;
     if (state.flying) { const altitude = clamp(state.altitude + ((keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0)) * dt * 8, 2, 85); if (!navigation.blocked(local.position.x, local.position.z, altitude, true)) state.altitude = altitude; }
     if (dx || dz) {
       const len = Math.hypot(dx, dz), vx = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / len, vz = (-dx * Math.sin(yaw) + dz * Math.cos(yaw)) / len;
@@ -82,11 +97,45 @@ function renderCity(canvas, data, state, appearance) {
     camera.position.copy(cameraTarget); camera.lookAt(local.position.x, local.position.y + 1.4, local.position.z);
     local.visible = safeDistance > 1.5;
     if (mixer) { mixer.update(dt); const next = dx || dz ? walk : idle; if (next && next !== current) { next.reset().fadeIn(.2).play(); current?.fadeOut(.2); current = next; } }
-    if (now - lastReport > 250) { lastReport = now; canvas.dataset.position = `${local.position.x.toFixed(2)},${local.position.z.toFixed(2)}`; state.onDistance?.(Math.floor(metresWalked)); }
+    if (now - lastReport > 250) {
+      lastReport = now;
+      const [lat, lon] = data.proj.toLatLon(local.position.x, -local.position.z);
+      canvas.dataset.position = `${local.position.x.toFixed(2)},${local.position.z.toFixed(2)}`;
+      canvas.dataset.geographic = `${lat.toFixed(6)},${lon.toFixed(6)}`;
+      canvas.dataset.neighbourhoods = String(chunks);
+      state.onDistance?.(Math.floor(metresWalked));
+      // One request at a time, retry slowly on failure; the old collision boundary stays active.
+      if (!streaming && now >= retryAt && Math.hypot(local.position.x, local.position.z) > STREAM_DISTANCE) {
+        if (Math.abs(lat) >= 84.9) { state.onStream?.('حدود التغطية الحالية قرب القطب'); retryAt = now + STREAM_RETRY_MS; }
+        else {
+          streaming = true; state.onStream?.('جارٍ تحميل المنطقة التالية…');
+          loadNeighbourhood(lat, lon).then(next => {
+            if (disposed) { disposeMeshes(next.group); return; }
+            const [currentLat, currentLon] = data.proj.toLatLon(local.position.x, -local.position.z);
+            const [x, north] = next.proj.toLocal(currentLat, currentLon);
+            const z = -north;
+            // Never teleport the player or replace collision data under their feet.
+            if (next.navigation.blocked(x, z, state.flying ? state.altitude : 0, state.flying)) {
+              disposeMeshes(next.group); throw new Error('new neighbourhood does not contain a safe player position');
+            }
+            const old = data; scene.remove(old.group); data = next;
+            local.position.x = x; local.position.z = z;
+            local.position.y = next.ground(x, -z) + (state.flying ? state.altitude : 0);
+            scene.add(next.group); disposeMeshes(old.group); chunks++;
+            state.onStats?.(next.stats); state.onStream?.('');
+          }).catch(error => {
+            if (disposed) return;
+            console.warn('Could not stream next neighbourhood', error);
+            retryAt = performance.now() + STREAM_RETRY_MS;
+            state.onStream?.('تعذّر تحميل المنطقة التالية؛ سنحاول مجددًا.');
+          }).finally(() => { streaming = false; });
+        }
+      }
+    }
     renderer.render(scene, camera);
   }
   frame = requestAnimationFrame(tick);
-  return () => { disposed = true; state.canLand = null; cancelAnimationFrame(frame); observer.disconnect(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel); disposeMeshes(scene); renderer.dispose(); };
+  return () => { disposed = true; state.canLand = null; state.currentPlace = null; cancelAnimationFrame(frame); observer.disconnect(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel); disposeMeshes(scene); renderer.dispose(); };
 }
 
 export default function RealWorld({ destination, appearance, onExit, onTravel }) {
@@ -96,11 +145,15 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
   const [error, setError] = useState('');
   const [stats, setStats] = useState(null);
   const [walked, setWalked] = useState(0);
+  const [streamStatus, setStreamStatus] = useState('');
   state.current.onDistance = setWalked;
+  state.current.onStream = setStreamStatus;
+  state.current.onStats = setStats;
   const [attempt, setAttempt] = useState(0);
   const [flying, setFlying] = useState(false);
   const [earth, setEarth] = useState(false);
   const [overview, setOverview] = useState(false);
+  const [overviewPlace, setOverviewPlace] = useState(null);
   const [hint, setHint] = useState('');
   const hintTimer = useRef(null);
   const toggleFlight = () => {
@@ -114,29 +167,31 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
   };
 
   useEffect(() => {
-    const s = state.current; let canceled = false, dispose = null, terrainTimer;
-    s.keys.clear(); s.flying = false; s.altitude = 14; s.paused = false; s.zoomDelta = 0; setFlying(false); setError(''); setStats(null); setWalked(0);
+    const s = state.current; let canceled = false, dispose = null;
+    s.keys.clear(); s.flying = false; s.altitude = 14; s.paused = false; s.zoomDelta = 0; setFlying(false); setError(''); setStats(null); setWalked(0); setStreamStatus('');
     setStatus('نحمّل بيانات الشوارع والمباني للمنطقة المختارة…');
+    const loadNeighbourhood = async (lat, lon) => {
+      const proj = makeProjection(lat, lon);
+      let timeout;
+      const elevation = Promise.race([fetchElevation(proj, RADIUS, () => {}), new Promise((_, reject) => timeout = setTimeout(() => reject(new Error('terrain timeout')), 8000))]).catch(() => null).finally(() => clearTimeout(timeout));
+      const [osm, elev, facades] = await Promise.all([fetchOSMVectorTiles(lat, lon, RADIUS), elevation, loadFacadeLibrary()]);
+      if (canceled) throw new Error('scene closed');
+      if (!osm.buildings.length && !osm.roads.length && !osm.water.length) throw new Error('no-data');
+      const base = elev ? elev(lat, lon) : 0;
+      const ground = (east, north) => { if (!elev) return 0; const [a, b] = proj.toLatLon(east, north); return elev(a, b) - base; };
+      const model = buildModel({ buildings: osm.buildings, proj, ground, radius: RADIUS, nature: { water: osm.water, vegetation: osm.vegetation, trees: [], rows: [] }, roads: osm.roads, rails: osm.rails, facades, terrainRes: 128 });
+      const navigation = createNavigation({ buildings: osm.buildings, water: osm.water, roads: osm.roads, proj, radius: RADIUS });
+      return { ...model, proj, ground, navigation, stats: { buildings: model.count, roads: model.roadCount, water: model.water.length, hasElevation: !!elev, attribution: VECTOR_TILES_ATTRIBUTION } };
+    };
     (async () => {
       try {
-        const proj = makeProjection(destination.lat, destination.lng);
-        const elevation = Promise.race([fetchElevation(proj, RADIUS, () => {}), new Promise((_, reject) => terrainTimer = setTimeout(() => reject(new Error('terrain timeout')), 8000))]).catch(() => null).finally(() => clearTimeout(terrainTimer));
-        const [osm, elev, facades] = await Promise.all([fetchOSMVectorTiles(destination.lat, destination.lng, RADIUS), elevation, loadFacadeLibrary()]);
-        if (canceled) return;
-        if (!osm.buildings.length && !osm.roads.length && !osm.water.length) throw new Error('no-data');
-        setStatus('نبني المنطقة ثلاثية الأبعاد…');
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        if (canceled) return;
-        const base = elev ? elev(destination.lat, destination.lng) : 0;
-        const ground = (east, north) => { if (!elev) return 0; const [lat, lon] = proj.toLatLon(east, north); return elev(lat, lon) - base; };
-        const model = buildModel({ buildings: osm.buildings, proj, ground, radius: RADIUS, nature: { water: osm.water, vegetation: osm.vegetation, trees: [], rows: [] }, roads: osm.roads, rails: osm.rails, facades, terrainRes: 128 });
-        if (canceled) { disposeMeshes(model.group); return; }
-        const navigation = createNavigation({ buildings: osm.buildings, water: osm.water, roads: osm.roads, proj, radius: RADIUS });
-        const safe = navigation.nearestFree(model.spawn.x, model.spawn.z);
-        if (!safe) { disposeMeshes(model.group); throw new Error('no-spawn'); }
-        model.spawn = { ...model.spawn, ...safe, y: ground(safe.x, -safe.z) + 1 };
-        dispose = renderCity(canvas.current, { ...model, proj, ground, navigation }, s, appearance);
-        setStats({ buildings: model.count, roads: model.roadCount, water: model.water.length, hasElevation: !!elev, attribution: VECTOR_TILES_ATTRIBUTION });
+        const data = await loadNeighbourhood(destination.lat, destination.lng);
+        if (canceled) { disposeMeshes(data.group); return; }
+        const safe = data.navigation.nearestFree(data.spawn.x, data.spawn.z);
+        if (!safe) { disposeMeshes(data.group); throw new Error('no-spawn'); }
+        data.spawn = { ...data.spawn, ...safe, y: data.ground(safe.x, -safe.z) + 1 };
+        dispose = renderCity(canvas.current, data, s, appearance, loadNeighbourhood);
+        setStats(data.stats);
         setStatus('');
       } catch (e) { console.error('Unable to build the geographic scene', e); if (!canceled) { setStatus(''); setError(e.message === 'no-data' ? 'لا توجد بيانات كافية لهذا الموضع. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : e.message === 'no-spawn' ? 'لم نجد نقطة آمنة للبدء هنا. جرّب نقطة أخرى على اليابسة أو قرب الساحل.' : /webgl|graphics context/i.test(e.message) ? 'المتصفح لم يتمكن من تشغيل الرسومات ثلاثية الأبعاد. جرّب متصفحًا أحدث أو جهازًا آخر.' : 'لم نتمكن من جلب بيانات المكان. قد تكون خدمة الخرائط غير متاحة أو محجوبة؛ تحقق من الاتصال ثم حاول مرة أخرى.'); } }
     })();
@@ -146,19 +201,20 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
     const contextLost = e => { e.preventDefault(); s.paused = true; s.keys.clear(); setStatus(''); setStats(null); setError('المتصفح أوقف الرسومات ثلاثية الأبعاد. حاول إعادة تشغيل المشهد أو افتحه من متصفح أو جهاز آخر.'); };
     currentCanvas?.addEventListener('webglcontextlost', contextLost);
     window.addEventListener('keydown', keyDown); window.addEventListener('keyup', keyUp); window.addEventListener('blur', blur);
-    return () => { canceled = true; clearTimeout(terrainTimer); clearTimeout(hintTimer.current); currentCanvas?.removeEventListener('webglcontextlost', contextLost); dispose?.(); s.keys.clear(); window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp); window.removeEventListener('blur', blur); };
+    return () => { canceled = true; clearTimeout(hintTimer.current); currentCanvas?.removeEventListener('webglcontextlost', contextLost); dispose?.(); s.keys.clear(); window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp); window.removeEventListener('blur', blur); };
   }, [destination, appearance, attempt]);
 
   const moveButton = (key, Icon, label) => <button aria-label={label} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); state.current.keys.add(key); }} onPointerUp={() => state.current.keys.delete(key)} onPointerCancel={() => state.current.keys.delete(key)} onLostPointerCapture={() => state.current.keys.delete(key)}><Icon size={19}/></button>;
   return <div className="world-screen real-world" dir="rtl">
     <canvas className="world-canvas" ref={canvas} aria-label="منطقة ثلاثية الأبعاد من بيانات الخرائط"/>
     <div className="world-top"><button className="world-brand" onClick={onExit}><span className="brand-mark">✦</span><span>رُوح<small>ROOH WORLD</small></span></button><div className="world-top-center">{destination.name} <span className="world-beta">منطقة تجريبية</span></div><button className="exit-button" onClick={onExit} aria-label="العودة للوادي"><LogOut size={16}/><span>العودة للوادي</span></button></div>
-    {status && <div className="real-status" role="status"><span className="real-spinner"/>{status}<small>يُحمَّل جزء محدود حول النقطة، وقد يستغرق ذلك وقتًا.</small></div>}
+    {status && <div className="real-status" role="status"><span className="real-spinner"/>{status}<small>تُحمَّل المنطقة حولك، وقد يستغرق ذلك وقتًا.</small></div>}
     {error && <div className="real-error" role="alert"><strong>تعذّر بناء المكان</strong><p>{error}</p><div><button onClick={() => setAttempt(n => n + 1)}>إعادة المحاولة</button><button onClick={() => { state.current.paused = true; setEarth(true); }}>اختر مكانًا آخر</button><button onClick={onExit}>العودة للوادي</button></div></div>}
-    {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>منطقة بقطر تقريبي ٥٠٠ متر من بيانات الخرائط، وليست تصويرًا حقيقيًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه · تحركت {walked} م{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><div className="world-hint"><span>WASD أو الأسهم للحركة · المسافة للطيران · E و Q للارتفاع · اسحب الشاشة لتدوير الكاميرا · اضغط مطولًا على الأسهم للمشي</span></div><div className="real-touch-hint">اضغط مطولًا على الأسهم للحركة · اسحب المشهد لتدوير الكاميرا</div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div><button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · AWS Terrain Tiles عند توفرها · OpenGeoWorld</div></>}
+    {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>مناطق من بيانات الخرائط تُحمَّل أثناء الحركة. المباني مولّدة وليست تصويرًا حقيقيًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه · تحركت {walked} م{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><div className="world-hint"><span>WASD أو الأسهم للحركة · المسافة للطيران · E و Q للارتفاع · اسحب الشاشة لتدوير الكاميرا · اضغط مطولًا على الأسهم للمشي</span></div><div className="real-touch-hint">اضغط مطولًا على الأسهم للحركة · اسحب المشهد لتدوير الكاميرا</div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div><button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · AWS Terrain Tiles عند توفرها · OpenGeoWorld</div></>}
+    {stats && streamStatus && <div className="real-stream" role="status">{streamStatus}</div>}
     {stats && <div className="real-zoom" aria-label="التحكم في الكاميرا"><button aria-label="قرّب الكاميرا" onClick={() => { state.current.zoomDelta -= 2; }}><Plus size={18}/></button><button aria-label="أبعد الكاميرا" onClick={() => { state.current.zoomDelta += 2; }}><Minus size={18}/></button></div>}
-    {stats && <button className="city-overview-button" onClick={() => { state.current.keys.clear(); state.current.paused = true; setOverview(true); }}><Globe2 size={16}/> استعرض المدينة ثلاثي الأبعاد</button>}
-    {overview && <Suspense fallback={<div className="earth-loading">جارٍ تجهيز استعراض المدينة…</div>}><CityMap destination={destination} onClose={() => { state.current.paused = false; setOverview(false); }} onWalk={place => { setOverview(false); onTravel(place); }}/></Suspense>}
+    {stats && <button className="city-overview-button" onClick={() => { state.current.keys.clear(); state.current.paused = true; setOverviewPlace(state.current.currentPlace?.() || destination); setOverview(true); }}><Globe2 size={16}/> استعرض المدينة ثلاثي الأبعاد</button>}
+    {overview && <Suspense fallback={<div className="earth-loading">جارٍ تجهيز استعراض المدينة…</div>}><CityMap destination={overviewPlace || destination} onClose={() => { state.current.paused = false; setOverview(false); }} onWalk={place => { setOverview(false); onTravel(place); }}/></Suspense>}
     {hint && <div className="real-hint" role="status">{hint}</div>}
     <button className="real-earth-button" onClick={() => { state.current.keys.clear(); state.current.paused = true; setEarth(true); }}><Globe2 size={17}/> اختر مكانًا</button>
     {earth && <Suspense fallback={<div className="earth-loading">جارٍ فتح الخريطة…</div>}><EarthExplorer onClose={() => { state.current.paused = false; setEarth(false); }} onTravel={place => { setEarth(false); onTravel(place); }}/></Suspense>}
