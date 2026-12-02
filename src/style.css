@@ -54,3 +54,28 @@
 .city-map-screen .maplibregl-ctrl-attrib{background:#fffffff2!important;color:#111!important}.city-map-screen .maplibregl-ctrl-attrib a{color:#07546b!important}
 .app-error{min-height:100svh;display:grid;place-items:center;padding:24px;background:#08051b;color:#f4f1ff;text-align:center}.app-error>div{max-width:460px;background:#17102b;border:1px solid #b49de854;border-radius:10px;padding:30px}.app-error span{color:#aaf5ff;font-size:14px}.app-error h1{font-size:28px;margin:10px 0}.app-error p{line-height:1.9;color:#d2cadd}.app-error button,.app-error a{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;margin:18px 4px 0;border-radius:4px;font-weight:700}.app-error button{border:0;color:#11132b;background:#aaf1f7}.app-error a{border:1px solid #b49de880;color:#fff}
 .real-stream{position:absolute;top:80px;left:50%;transform:translateX(-50%);max-width:85vw;padding:8px 12px;background:#100c22e8;color:#fff;border:1px solid #c4a8ff66;border-radius:5px;text-align:center;font-size:12px;z-index:4}
+.real-view-button{position:absolute;left:48px;bottom:222px;display:flex;align-items:center;gap:7px;border:1px solid #c4a8ff66;background:#100b2ad9;color:#fff;padding:10px 12px;border-radius:5px;font-size:12px}
+.real-world .world-controls>button[aria-label="اضغط مطولًا للسرعة"]{height:40px;width:40px;display:grid;place-items:center;color:#fff;background:#100b2ad9;border:1px solid #c4a8ff66;border-radius:5px;touch-action:none}
+@media(max-width:650px){.real-view-button{left:20px;bottom:205px;font-size:11px;padding:9px}}
+@media(max-height:500px){.real-view-button{bottom:183px}}
+.real-world .real-info{top:100px;right:24px;padding:9px 12px;max-width:245px}.real-world .real-info h1{font-size:20px;margin:3px 0}.real-world .real-info p{font-size:11px;line-height:1.5;margin:3px 0}.real-world .real-info small{margin-top:4px}.real-help{position:absolute;top:101px;left:24px;z-index:3;background:#100b2acc;border:1px solid #c4a8ff44;color:#fff;border-radius:6px;padding:8px 10px;max-width:300px;font-size:11px;line-height:1.7}.real-help summary{cursor:pointer;font-weight:700}.real-help p{margin:8px 0 0;color:#e3dcee}
+@media(max-width:650px){.real-world .real-info{top:80px;right:12px;max-width:180px;padding:7px 9px}.real-world .real-info h1{font-size:16px}.real-world .real-info p,.real-world .real-info small{font-size:9px}.real-help{top:80px;left:12px;max-width:180px;font-size:10px}}
+/* Keep flight/altitude controls out of the left-hand navigation buttons on phones. */
+@media(max-width:650px){
+  .real-world .world-controls{right:12px;display:grid;direction:ltr;grid-template-columns:40px 127px;grid-template-areas:'alt alt' 'speed fly' '. pad';gap:5px;align-items:end}
+  .real-world .world-controls .dpad{grid-area:pad}
+  .real-world .world-controls>.fly-button{grid-area:fly;width:127px;height:40px;display:flex;justify-content:center}
+  .real-world .world-controls>button[aria-label="اضغط مطولًا للسرعة"]{grid-area:speed}
+  .real-world .altitude-controls{grid-area:alt;display:flex;justify-content:end}
+  .real-world .real-view-button{bottom:305px}
+  .real-world .city-overview-button{bottom:260px}
+  .real-world .real-touch-hint{display:none}
+}
+@media(max-width:650px) and (max-height:500px){
+  .real-world{min-height:0}
+  .real-world .real-view-button{bottom:245px}
+  .real-world .city-overview-button{bottom:200px}
+  .real-world .real-info{display:none}
+}
+.coordinate-entry{margin-top:14px;width:min(440px,100%);border:1px solid #b6a8df66;border-radius:6px;padding:10px;text-align:right;background:#100b2a88;font-size:12px}.coordinate-entry summary{cursor:pointer;color:#d9faff}.coordinate-entry form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}.coordinate-entry label{display:grid;gap:4px;color:#d5cde6}.coordinate-entry input{width:100%;min-width:0;border:1px solid #b6a8df77;background:#120d27;color:white;border-radius:4px;padding:8px}.coordinate-entry form button{grid-column:1/-1;margin:0;padding:8px;border:0;border-radius:4px;background:#aaf1f7;color:#101027;font-weight:700}.coordinate-entry form small{grid-column:1/-1;margin:0;color:#ffd0bb}
+.earth-consent:has(.coordinate-entry[open]){justify-content:flex-start}

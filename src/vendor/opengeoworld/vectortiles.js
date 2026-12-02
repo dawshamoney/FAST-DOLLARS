@@ -7,7 +7,7 @@
 // and the edges lying on that border are flagged (`point.seam = true` on the edge's first point) so
 // the mesher builds no wall there.
 
-import { vectorTiles } from './basemap.js';
+import { vectorTiles, refreshVectorTiles } from './basemap.js';
 
 const Z = 14; // the schema's most detailed zoom: every building and road
 let tileUrl = null;
@@ -16,25 +16,33 @@ let tileUrl = null;
 function reader(buf) {
   const b = new Uint8Array(buf);
   let pos = 0;
-  const varint = () => {
-    let v = 0, mul = 1, byte;
-    do { byte = b[pos++]; v += (byte & 0x7f) * mul; mul *= 128; } while (byte & 0x80);
-    return v;
+  const ensure = n => {
+    if (!Number.isSafeInteger(n) || n < 0 || n > b.length - pos) throw new Error('vector tile: truncated or invalid field');
   };
+  const varint = () => {
+    let v = 0, mul = 1;
+    for (let i = 0; i < 10; i++) {
+      ensure(1); const byte = b[pos++]; v += (byte & 0x7f) * mul;
+      if (!(byte & 0x80)) return v;
+      mul *= 128;
+    }
+    throw new Error('vector tile: invalid varint');
+  };
+  const advance = n => { ensure(n); pos += n; };
   return {
     get pos() { return pos; },
     end: b.length,
     varint,
     skip(wire) {
       if (wire === 0) varint();
-      else if (wire === 1) pos += 8;
-      else if (wire === 2) pos += varint();
-      else if (wire === 5) pos += 4;
+      else if (wire === 1) advance(8);
+      else if (wire === 2) advance(varint());
+      else if (wire === 5) advance(4);
       else throw new Error('vector tile: unknown wire type ' + wire);
     },
-    bytes() { const n = varint(); const s = b.subarray(pos, pos + n); pos += n; return s; },
-    fixed32f() { const v = new DataView(b.buffer, b.byteOffset + pos, 4).getFloat32(0, true); pos += 4; return v; },
-    fixed64f() { const v = new DataView(b.buffer, b.byteOffset + pos, 8).getFloat64(0, true); pos += 8; return v; },
+    bytes() { const n = varint(); ensure(n); const value = b.subarray(pos, pos + n); pos += n; return value; },
+    fixed32f() { ensure(4); const v = new DataView(b.buffer, b.byteOffset + pos, 4).getFloat32(0, true); pos += 4; return v; },
+    fixed64f() { ensure(8); const v = new DataView(b.buffer, b.byteOffset + pos, 8).getFloat64(0, true); pos += 8; return v; },
   };
 }
 const utf8 = new TextDecoder();
@@ -106,13 +114,16 @@ function decodeGeometry(cmds) {
   let x = 0, y = 0, line = null;
   for (let i = 0; i < cmds.length;) {
     const c = cmds[i++], id = c & 7, count = c >> 3;
+    if (!count) throw new Error('vector tile: empty geometry command');
     if (id === 1 || id === 2) {
+      if (count > (cmds.length - i) / 2 || (id === 2 && !line)) throw new Error('vector tile: truncated geometry');
       for (let k = 0; k < count; k++) {
         x += zigzag(cmds[i++]); y += zigzag(cmds[i++]);
         if (id === 1) { line = []; lines.push(line); }
         line.push([x, y]);
       }
-    } else if (id === 7) { /* ClosePath: rings are implicitly closed */ }
+    } else if (id === 7) { if (!line || count !== 1) throw new Error('vector tile: invalid close'); /* rings are implicitly closed */ }
+    else throw new Error('vector tile: invalid geometry command');
   }
   return lines;
 }
@@ -185,17 +196,42 @@ const leftHand = (lat, lon) => LEFT_HAND.some(([a, b, c, d]) => lat >= a && lat 
 
 const ROAD_WIDTH = { motorway: 14, trunk: 12, primary: 10, secondary: 8, tertiary: 7, minor: 6, service: 4, busway: 6, track: 3, path: 1.8, raceway: 0 };
 
+const MAX_TILE_BYTES = 8 * 1024 * 1024;
+async function readLimited(stream) {
+  if (!stream) return new Uint8Array(0).buffer;
+  const reader = stream.getReader(), parts = []; let total = 0;
+  try {
+    while (true) {
+      const {done, value} = await reader.read(); if (done) break;
+      total += value.byteLength;
+      if (total > MAX_TILE_BYTES) { await reader.cancel(); throw new Error('vector tile: response too large'); }
+      parts.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const result = new Uint8Array(total); let offset = 0;
+  for (const part of parts) { result.set(part, offset); offset += part.byteLength; }
+  return result.buffer;
+}
+
 async function tileBytes(z, x, y) {
   if (!tileUrl) { // Discover the current OpenFreeMap planet tiles
     const t = await vectorTiles();
     tileUrl = t.url;
   }
-  const r = await fetch(tileUrl.replace('{z}', z).replace('{x}', ((x % 2 ** z) + 2 ** z) % 2 ** z).replace('{y}', y), { signal: AbortSignal.timeout(30000) });
+  const urlFor = template => template.replace('{z}', z).replace('{x}', ((x % 2 ** z) + 2 ** z) % 2 ** z).replace('{y}', y);
+  const previous = tileUrl;
+  let r = await fetch(urlFor(previous), { signal: AbortSignal.timeout(30000) });
+  if (r.status === 404) {
+    const fresh = await refreshVectorTiles(previous);
+    tileUrl = fresh.url;
+    if (fresh.url !== previous) r = await fetch(urlFor(fresh.url), { signal: AbortSignal.timeout(30000) });
+  }
   if (r.status === 204 || r.status === 404) return null; // empty sea tile
   if (!r.ok) throw new Error(`vector tile ${z}/${x}/${y}: HTTP ${r.status}`);
-  let buf = await r.arrayBuffer();
-  const head = new Uint8Array(buf, 0, 2);
-  if (head[0] === 0x1f && head[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  if (Number(r.headers.get('content-length')) > MAX_TILE_BYTES) { await r.body?.cancel(); throw new Error('vector tile: response too large'); }
+  let buf = await readLimited(r.body);
+  const head = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+  if (head[0] === 0x1f && head[1] === 0x8b) buf = await readLimited(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip')));
   return buf;
 }
 

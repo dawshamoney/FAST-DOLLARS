@@ -39,6 +39,12 @@ jobs:
         run: node scripts/browser-recovery-diagnostic.mjs
       - name: Check streamed neighbourhoods in browser
         run: node scripts/streaming-browser-diagnostic.mjs
+      - name: Check simulated lighting and water in browser
+        run: node scripts/scene-browser-diagnostic.mjs
+      - name: Check phone controls in browser
+        run: node scripts/mobile-scene-diagnostic.mjs
+      - name: Check direct coordinate travel
+        run: node scripts/coordinates-browser-diagnostic.mjs
       - name: Try live Alexandria in a real browser
         id: live_map
         continue-on-error: true
