@@ -1,0 +1,64 @@
+import importlib.util
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+import numpy as np
+import imageio_ffmpeg
+
+ROOT=Path(__file__).resolve().parents[1]
+spec=importlib.util.spec_from_file_location('world_studio',ROOT/'world-studio/scripts/render.py')
+studio=importlib.util.module_from_spec(spec); spec.loader.exec_module(studio)
+
+class WorldStudioTests(unittest.TestCase):
+    def test_bundled_assets_and_genuine_animated_skeleton(self):
+        robot=studio.GLB(studio.ASSETS/'robot/RobotExpressive.glb')
+        self.assertTrue(set(studio.ACTIONS['robot'].values()).issubset(robot.animations))
+        for action in studio.ACTIONS['robot'].values():
+            with self.subTest(action=action):
+                # Transformations are sampled from the source animation, not camera movement.
+                at_start=robot.matrices(action,0)
+                at_later=robot.matrices(action,.25)
+                self.assertTrue(any(not np.allclose(at_start[k],at_later[k]) for k in at_start))
+                for vertices,triangles,_ in robot.geometry(action,.25):
+                    self.assertTrue(np.isfinite(vertices).all())
+                    self.assertLess(triangles.max(),len(vertices))
+        mage=studio.GLB(studio.ASSETS/'mage/Mage.glb')
+        self.assertTrue(set(studio.ACTIONS['mage'].values()).issubset(mage.animations))
+        for action in studio.ACTIONS['mage'].values():
+            with self.subTest(character='mage',action=action):
+                first=mage.matrices(action,0); later=mage.matrices(action,.25)
+                self.assertTrue(any(not np.allclose(first[k],later[k]) for k in first))
+                self.assertTrue(all(np.isfinite(v).all() for v,_,_ in mage.geometry(action,.25)))
+        for name in ('tree_pineTallA','tree_oak','mushroom_redGroup','rock_largeA'):
+            self.assertTrue(studio.GLB(studio.ASSETS/'nature'/f'{name}.glb').geometry())
+
+    def test_validation_rejects_unsafe_or_unsupported_inputs(self):
+        invalid=[{'action':'arbitrary'}, {'world':'space'}, {'layout':[]}, {'duration':True},
+                 {'duration':7}, {'character':'mage','action':'dance'}, {'character':[]}, {'asset':'../../x'}, {'duration':2,'url':'https://example.com'}, []]
+        for data in invalid:
+            with self.subTest(data=data),self.assertRaises(ValueError): studio.validate(data)
+
+    def test_cli_renders_actual_mp4_and_refuses_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/'output.mp4'
+            cmd=[sys.executable,str(ROOT/'world-studio/scripts/render.py'),'--scene',str(ROOT/'world-studio/examples/enchanted.json'),'--output',str(out)]
+            env={**os.environ,'OPENBLAS_NUM_THREADS':'1'}
+            result=subprocess.run(cmd,env=env,text=True,capture_output=True,timeout=90)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(out.read_bytes()[4:8],b'ftyp')
+            info=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-hide_banner','-i',str(out)],capture_output=True,text=True).stderr
+            self.assertIn('Duration: 00:00:03.00',info)
+            self.assertIn('360x640',info)
+            self.assertIn('20 fps',info)
+            self.assertNotIn('Audio:',info)
+            decoded=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-i',str(out),'-f','null','-'],capture_output=True,text=True)
+            self.assertEqual(decoded.returncode,0,decoded.stderr)
+            original=out.read_bytes()
+            result=subprocess.run(cmd,env=env,text=True,capture_output=True,timeout=90)
+            self.assertNotEqual(result.returncode,0)
+            self.assertEqual(original,out.read_bytes())
+
+if __name__=='__main__': unittest.main()
