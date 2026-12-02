@@ -19,15 +19,17 @@ try {
  const canvas=page.locator('.world-canvas');await page.waitForFunction(()=>!!document.querySelector('.world-canvas')?.dataset.geographic);
  await page.getByRole('button',{name:'استدعِ سيارة'}).click();await page.getByRole('button',{name:'اركب / استدعِ السيارة'}).click();
  await page.waitForFunction(()=>document.querySelector('.world-canvas')?.dataset.vehicle==='driving');
- await page.waitForTimeout(1500);assert.ok(requests.some(([url,status])=>url.endsWith('/vehicle/Textures/colormap.png')&&status===200),'car texture loaded');
+ await page.waitForFunction(()=>document.querySelector('.world-canvas')?.dataset.carModel==='ready',null,{timeout:30000});
+ assert.equal(await canvas.getAttribute('data-car-wheels'),'4');
  const before=await canvas.getAttribute('data-geographic');
  if(mobile) { const b=await page.getByRole('button',{name:'تحرك للأمام'}).boundingBox(); const cdp=await page.context().newCDPSession(page); await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]}); await page.waitForTimeout(4000); await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); }
  else {await page.keyboard.down('w');await page.waitForFunction(()=>Number(document.querySelector('.world-canvas')?.dataset.neighbourhoods)>=2,null,{timeout:90000});await page.keyboard.up('w');}
  await page.waitForTimeout(500);
  assert.notEqual(await canvas.getAttribute('data-geographic'),before,'car moves');
+ if(process.env.SCENE_SCREENSHOTS)await page.screenshot({path:'.cache/driving-in-car.png'});
  await page.waitForTimeout(3000);await page.getByRole('button',{name:/انزل من السيارة/}).click();
  await page.waitForFunction(()=>document.querySelector('.world-canvas')?.dataset.vehicle==='parked');
- assert.ok(requests.some(([url,status])=>url.endsWith('/vehicle/sedan.glb')&&status===200));assert.deepEqual(errors,[]);
+ assert.ok(requests.some(([url,status])=>url.endsWith('/vehicle/generic-sedan.glb')&&status===200));assert.deepEqual(errors,[]);
  if(process.env.SCENE_SCREENSHOTS)await page.screenshot({path:'.cache/driving.png'});
  console.log(`PASS: summoned, entered, drove ${mobile ? 'on touch' : 'across neighbourhoods'}, and exited a loaded car model; no browser exceptions`);
 } finally {await browser?.close();server.kill();}

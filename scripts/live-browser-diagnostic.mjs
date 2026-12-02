@@ -41,6 +41,10 @@ try {
   if (!await page.getByRole('button',{name:'اركب / استدعِ السيارة'}).count()) throw new Error('Could not summon car at live Alexandria spawn');
   await page.getByRole('button',{name:'اركب / استدعِ السيارة'}).click();
   if (!await page.getByRole('button',{name:/انزل من السيارة/}).count()) throw new Error('Could not enter car at live Alexandria spawn');
+  if (process.env.SCENE_INLINE === 'true') {
+    const image=await page.screenshot({type:'jpeg',quality:35});
+    console.log('LIVE_SCENE_BASE64:'+image.toString('base64'));
+  }
   await page.getByRole('button',{name:/انزل من السيارة/}).click();
   if (!await page.getByRole('button',{name:'اركب / استدعِ السيارة'}).count()) throw new Error('Could not exit car at live Alexandria spawn');
   await page.getByRole('button', {name:'طيران'}).click();

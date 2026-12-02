@@ -11,6 +11,7 @@ import { STYLES, chooseStyle, createFacadeKit } from './facades.js';
 import { clipToSquare, inPolygon, polygonIndex, bbox, ringArea, waterLevels, waterMesh, plantTrees } from './nature.js';
 import { makeRoof } from './roofs.js';
 import { buildRoads, createRoadKit } from './roads.js';
+import { bridgeSurface } from '../../bridge-surface.js';
 
 // Half-size of the square terrain (and imagery) around the picked point.
 export const terrainHalfSize = (radius) => radius * 1.1;
@@ -199,7 +200,7 @@ function plantingFor(kind) {
   return null; // grass, vines, etc.: no trees
 }
 
-export function buildModel({ buildings, proj, ground, radius, ortho = null, nature = null, roads = null, rails = null, facades = null, terrainRes = 128, guessRoofs = true }) {
+export function buildModel({ buildings, proj, ground, radius, ortho = null, nature = null, roads = null, rails = null, facades = null, terrainRes = 128, guessRoofs = true, terrainShelves = true }) {
   const group = new THREE.Group();
   group.name = 'opengeoworld';
   const size = terrainHalfSize(radius);
@@ -300,7 +301,7 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
   const onRamp = corridorIndex(ramps, (r) => roadReach(r, 0.6 + 2 * size / terrainRes));
   // streets and paths: walls are cut beside them, never across them (see buildTerrain)
   const onRoad = corridorIndex([...localRoads, ...localRails].filter((r) => !r.bridge), (r) => roadReach(r, 0.3));
-  const terrain = buildTerrain(carved, size, terrainRes, groundMat, banks, quayMat, onRamp, onRoad);
+  const terrain = buildTerrain(carved, size, terrainRes, groundMat, banks, quayMat, onRamp, onRoad, terrainShelves);
   group.add(terrain.mesh);
   if (terrain.walls) group.add(terrain.walls);
   const terrainAt = terrain.heightAt; // height of the terrain mesh itself (roads sit on it)
@@ -482,6 +483,7 @@ export function buildModel({ buildings, proj, ground, radius, ortho = null, natu
     pitched,
     roadCount,
     treeCount,
+    terrainHeight: bridgeSurface(terrainAt, localRoads, waterFloor),
     facts: { ...facts, water: waters.length, facades: facades ? 'photo library' : 'drawn' },
     // for the GeoJSON export: buildings (lat/lon outlines + what was built), trees and water (local)
     exportData: { buildings: exportBuildings, trees: exportTrees, water: waters.map((w) => ({ outer: w.outer, holes: w.holes, level: w.level })) },
@@ -711,7 +713,7 @@ function addRoof(outer, holes, top, size, out, uv) {
  * wall (returned as `walls`, its own material). The bank is straight inside each cell, so it follows
  * the real edge without the sawtooth a plain height grid gives.
  */
-function buildTerrain(ground, size, res, material, banks = null, wallMaterial = null, keepGround = () => false, onRoad = () => false) {
+function buildTerrain(ground, size, res, material, banks = null, wallMaterial = null, keepGround = () => false, onRoad = () => false, terrainShelves = true) {
   const pos = [], idx = [], uv = [];
   const w = res + 1, step = (2 * size) / res;
   const water = []; // per grid vertex: the water body it is in (or null)
@@ -777,7 +779,7 @@ function buildTerrain(ground, size, res, material, banks = null, wallMaterial = 
     return false;
   };
   const shelf = new Array(w * w).fill(null); // per vertex: { up, mid, lo, hi } where it sits on a quay
-  for (let j = 0; j <= res; j++) {
+  if (terrainShelves) for (let j = 0; j <= res; j++) {
     for (let i = 0; i <= res; i++) {
       const v = j * w + i;
       if (!dry(v) || keepGround(E(v), N(v))) continue;

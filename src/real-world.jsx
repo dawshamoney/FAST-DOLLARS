@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Globe2, LogOut, Footprints, Wind, Plus, Minus, Eye, UserRound, FastForward, CarFront } from 'lucide-react';
 import { makeProjection, fetchElevation } from './vendor/opengeoworld/data.js';
 import { fetchOSMVectorTiles, VECTOR_TILES_ATTRIBUTION } from './vendor/opengeoworld/vectortiles.js';
@@ -9,6 +10,7 @@ import { createNavigation } from './navigation.js';
 import { findStreetSpawn } from './spawn.js';
 import { stepCar, carClear, findCarPlacement, findCarExit } from './driving.js';
 import { createElevationFrame } from './elevation-frame.js';
+import { colorTerrain, createGroundTexture } from './terrain-colors.js';
 import { disposeMeshes } from './dispose-meshes.js';
 import { createEnvironment, animateWater } from './environment.js';
 import { loadFacadeLibrary } from './vendor/opengeoworld/facades.js';
@@ -25,25 +27,21 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
   let data = initialData, streaming = false, disposed = false, retryAt = 0, chunks = 1;
   const scene = new THREE.Scene();
   const environment = createEnvironment(scene), waterTime = {value:0};
-  const textureLoader = new THREE.TextureLoader(), assetRoot = `${import.meta.env.BASE_URL}assets/world/`;
-  const paving = textureLoader.load(`${assetRoot}paving-diff.jpg`);
-  const pavingNormal = textureLoader.load(`${assetRoot}paving-normal.jpg`);
-  for (const texture of [paving, pavingNormal]) { texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.repeat.set(70, 70); }
-  paving.colorSpace = THREE.SRGBColorSpace;
-  const dressNeighbourhood = area => {
-    animateWater(area.group, waterTime);
-    // An illustrative generic paving texture, not a claim that the ground is surveyed.
-    if (area.stats.buildings >= 8 || area.stats.roads >= 6) area.group.traverse(mesh => {
-      if (mesh.name !== 'terrain' || mesh.material?.name !== 'ground') return;
-      mesh.material.color.set('#b0ada2'); mesh.material.map = paving;
-      mesh.material.normalMap = pavingNormal; mesh.material.normalScale.set(.4, .4); mesh.material.needsUpdate = true;
-    });
-  };
+  const assetRoot = `${import.meta.env.BASE_URL}assets/world/`, groundTexture = createGroundTexture();
+  const dressNeighbourhood = area => { animateWater(area.group, waterTime); const terrain=area.group.getObjectByName('terrain'); if(terrain) { terrain.material.map=groundTexture; terrain.material.needsUpdate=true; } };
   dressNeighbourhood(data); scene.add(data.group);
   const camera = new THREE.PerspectiveCamera(55, 1, .1, 1500);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const local = new THREE.Group(); scene.add(local);
   local.position.set(data.spawn.x, data.spawn.y - 1, data.spawn.z);
+  // Approximate soft contact shadows, not live sunlight or real-world objects.
+  const shadowCanvas=document.createElement('canvas'); shadowCanvas.width=shadowCanvas.height=128;
+  const shadowContext=shadowCanvas.getContext('2d'), radial=shadowContext.createRadialGradient(64,64,1,64,64,64);
+  radial.addColorStop(0,'rgba(0,0,0,.7)');radial.addColorStop(.55,'rgba(0,0,0,.3)');radial.addColorStop(1,'rgba(0,0,0,0)');
+  shadowContext.fillStyle=radial;shadowContext.fillRect(0,0,128,128);
+  const shadowTexture=new THREE.CanvasTexture(shadowCanvas);
+  const makeShadow=(width,length)=>{const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,length),new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,depthWrite:false,opacity:.55}));mesh.rotation.x=-Math.PI/2;scene.add(mesh);return mesh;};
+  const personShadow=makeShadow(1.4,1.4),carShadow=makeShadow(3.3,5.4);carShadow.visible=false;
   // An inexpensive fallback remains usable if the larger character cannot be loaded.
   const fallback = new THREE.Mesh(new THREE.CapsuleGeometry(.23, .9, 4, 8), new THREE.MeshStandardMaterial({color: appearance.outfit})); fallback.position.y = .8; local.add(fallback);
   let mixer, idle, walk, run, current;
@@ -67,16 +65,25 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
     return { name: 'موقعك الحالي', lat, lng };
   };
   const keys = state.keys; let yaw = data.initialYaw || 0, pitch = .28, distance = 8, dragging = false, pointerX = 0, pointerY = 0, frame, last = performance.now(), lastReport = 0, metresWalked = 0;
-  let car = null, carModel = null;
+  let car = null, carModel = null, carWheels = [];
   const carRoot = new THREE.Group(); carRoot.visible = false; scene.add(carRoot);
   const disposeCarTextures = root => { const textures=new Set(); root.traverse(o => { for(const m of (Array.isArray(o.material) ? o.material : [o.material])) for(const value of Object.values(m || {})) if(value?.isTexture) textures.add(value); }); textures.forEach(t => t.dispose()); };
   function loadCar() {
     // A fallback keeps the control usable while the CC0 model loads.
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.9,1,4.1), new THREE.MeshStandardMaterial({color:'#395b6b',roughness:.45,metalness:.2})); body.position.y=.65; carRoot.add(body);
-    new GLTFLoader().load(`${assetRoot}vehicle/sedan.glb`, gltf => {
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(`${assetRoot}vehicle/generic-sedan.glb`, gltf => {
       if(disposed) {disposeCarTextures(gltf.scene); disposeMeshes(gltf.scene); return;}
       carRoot.remove(body); disposeMeshes(body); carModel=gltf.scene;
-      carModel.scale.set(1.25,1.2,1.6); carRoot.add(carModel);
+      // This converted pack also contains four loose display wheels; hide them.
+      const root = carModel.getObjectByName('RootNode');
+      root?.children.forEach(o => { if(!o.name.startsWith('Wheel_A')) return; if(Math.abs(o.position.x)>2000) o.visible=false; else carWheels.push(o); });
+      carModel.updateMatrixWorld(true);
+      const bounds=new THREE.Box3();
+      carModel.traverse(o => { if(!o.isMesh || !o.visible || o.parent?.visible === false) return; bounds.expandByObject(o); });
+      const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+      const scale=Math.min(1.9/size.x,4.1/size.z);
+      if(Number.isFinite(scale) && scale>0) {carModel.scale.setScalar(scale);carModel.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);}
+      carRoot.add(carModel); canvas.dataset.carModel='ready'; canvas.dataset.carWheels=String(carWheels.length);
     },undefined,()=>console.warn('Vehicle model unavailable; using the fallback.'));
   }
   state.toggleVehicle = () => {
@@ -119,7 +126,7 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
       const before=car; car=stepCar(car,{throttle:-dz,steering:dx},dt,navigation);
       metresWalked += Math.hypot(car.x-before.x,car.z-before.z);
       local.position.x=car.x;local.position.z=car.z;yaw=car.heading;
-      carModel?.traverse(o => { if(o.name.startsWith('wheel-')) o.rotation.x += car.speed * dt / .34; });
+      for(const wheel of carWheels) wheel.rotateX(car.speed * dt / .31);
     } else if (dx || dz) {
       const len = Math.hypot(dx, dz), vx = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / len, vz = (-dx * Math.sin(yaw) + dz * Math.cos(yaw)) / len;
       const speed = state.flying ? (keys.has('shift') ? 18 : 12) : (keys.has('shift') ? 7.5 : 4.5), nx = local.position.x + vx * dt * speed, nz = local.position.z + vz * dt * speed;
@@ -128,9 +135,14 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
       local.position.x = next.x; local.position.z = next.z;
       local.rotation.y = Math.atan2(vx, vz);
     }
+    personShadow.visible=!state.driving;
+    personShadow.position.set(local.position.x,data.ground(local.position.x,-local.position.z)+.18,local.position.z);
+    personShadow.material.opacity=state.flying?Math.max(.08,.55-state.altitude*.025):.55;
     if(car) {
+      carShadow.visible=Math.hypot(car.x,car.z)<RADIUS+10;
+      carShadow.position.set(car.x,data.ground(car.x,-car.z)+.18,car.z);carShadow.rotation.z=-car.heading;
       carRoot.visible = Math.hypot(car.x,car.z) < RADIUS + 10;
-      carRoot.position.set(car.x,data.ground(car.x,-car.z),car.z); carRoot.rotation.y=car.heading+Math.PI;
+      carRoot.position.set(car.x,data.ground(car.x,-car.z),car.z); carRoot.rotation.y=car.heading;
     }
     const targetY = data.ground(local.position.x, -local.position.z) + (state.flying ? state.altitude : 0);
     local.position.y += (targetY - local.position.y) * Math.min(dt * 5, 1);
@@ -155,6 +167,8 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
       canvas.dataset.geographic = `${lat.toFixed(6)},${lon.toFixed(6)}`;
       canvas.dataset.neighbourhoods = String(chunks);
       canvas.dataset.vehicle = state.driving ? 'driving' : car ? 'parked' : 'none';
+      canvas.dataset.surfaceY = data.ground(local.position.x,-local.position.z).toFixed(3);
+      canvas.dataset.actorY = local.position.y.toFixed(3);
       if(state.driving) state.onSpeed?.(Math.round(Math.abs(car.speed)*3.6));
       state.onDistance?.(Math.floor(metresWalked));
       // One request at a time, retry slowly on failure; the old collision boundary stays active.
@@ -193,7 +207,7 @@ function renderCity(canvas, initialData, state, appearance, loadNeighbourhood) {
     renderer.render(scene, camera);
   }
   frame = requestAnimationFrame(tick);
-  return () => { disposed = true; state.toggleVehicle = null; state.canLand = null; state.currentPlace = null; if(carModel) disposeCarTextures(carModel); cancelAnimationFrame(frame); observer.disconnect(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel); environment.dispose(); disposeMeshes(scene); paving.dispose(); pavingNormal.dispose(); renderer.dispose(); };
+  return () => { disposed = true; state.toggleVehicle = null; state.canLand = null; state.currentPlace = null; if(carModel) disposeCarTextures(carModel); cancelAnimationFrame(frame); observer.disconnect(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel); environment.dispose(); disposeMeshes(scene); groundTexture.dispose(); renderer.dispose(); };
 }
 
 export default function RealWorld({ destination, appearance, onExit, onTravel }) {
@@ -246,9 +260,11 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
       if (canceled) throw new Error('scene closed');
       if (!osm.buildings.length && !osm.roads.length && !osm.water.length) throw new Error('no-data');
       const ground = elevationFrame(elev, proj);
-      const model = buildModel({ buildings: osm.buildings, proj, ground, radius: RADIUS, nature: { water: osm.water, vegetation: osm.vegetation, trees: [], rows: [] }, roads: osm.roads, rails: osm.rails, facades, terrainRes: 128 });
+      const model = buildModel({ buildings: osm.buildings, proj, ground, radius: RADIUS, nature: { water: osm.water, vegetation: osm.vegetation, trees: [], rows: [] }, roads: osm.roads, rails: osm.rails, facades, terrainRes: 128, terrainShelves: false });
+      const terrainMesh = model.group.getObjectByName('terrain');
+      if (terrainMesh) colorTerrain(terrainMesh, osm.vegetation, proj, RADIUS);
       const navigation = createNavigation({ buildings: osm.buildings, water: osm.water, roads: osm.roads, proj, radius: RADIUS });
-      return { ...model, proj, ground, navigation, roads: osm.roads, stats: { buildings: model.count, roads: model.roadCount, water: model.water.length, hasElevation: !!elev, attribution: VECTOR_TILES_ATTRIBUTION } };
+      return { ...model, proj, ground: model.terrainHeight, navigation, roads: osm.roads, stats: { buildings: model.count, roads: model.roadCount, water: model.water.length, hasElevation: !!elev, attribution: VECTOR_TILES_ATTRIBUTION } };
     };
     (async () => {
       try {
@@ -279,7 +295,7 @@ export default function RealWorld({ destination, appearance, onExit, onTravel })
     <div className="world-top"><button className="world-brand" onClick={onExit}><span className="brand-mark">✦</span><span>رُوح<small>ROOH WORLD</small></span></button><div className="world-top-center">{destination.name} <span className="world-beta">منطقة تجريبية</span></div><button className="exit-button" onClick={onExit} aria-label="العودة للوادي"><LogOut size={16}/><span>العودة للوادي</span></button></div>
     {status && <div className="real-status" role="status"><span className="real-spinner"/>{status}<small>تُحمَّل المنطقة حولك، وقد يستغرق ذلك وقتًا.</small></div>}
     {error && <div className="real-error" role="alert"><strong>تعذّر بناء المكان</strong><p>{error}</p><div><button onClick={() => setAttempt(n => n + 1)}>إعادة المحاولة</button><button onClick={() => { state.current.paused = true; setEarth(true); }}>اختر مكانًا آخر</button><button onClick={onExit}>العودة للوادي</button></div></div>}
-    {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>خرائط متدفقة · مبانٍ مولّدة، وليست تصويرًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه · تحركت {walked} م{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><details className="real-help"><summary>طريقة التحكم</summary><p>WASD أو الأسهم للحركة والقيادة · F للسيارة · Shift للسرعة · V للمنظور · المسافة للطيران · E و Q للارتفاع. اسحب لتدوير الكاميرا، واضغط مطولًا على الأسهم للمشي.</p><p>السماء والشمس تقريبيتان حسب وقت الجهاز والمكان، والماء محاكاة بصرية وليسا طقسًا مباشرًا.</p></details><div className="real-touch-hint">اضغط مطولًا على الأسهم للحركة · اسحب المشهد لتدوير الكاميرا</div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div>{moveButton('shift', FastForward, 'اضغط مطولًا للسرعة')}<button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · <a href={`${import.meta.env.BASE_URL}assets/terrain-attribution.html`} target="_blank" rel="noreferrer">مصادر التضاريس</a> عند توفرها · OpenGeoWorld</div></>}
+    {stats && <><div className="real-info"><span>استكشاف جغرافي تجريبي</span><h1>{destination.name}</h1><p>خرائط متدفقة · مبانٍ مولّدة، وليست تصويرًا للشارع.</p><small>{stats.buildings} مبنى · {stats.roads} مقطع طريق · {stats.water} مساحة مياه · تحركت {walked} م{!stats.hasElevation && ' · أرض مستوية مؤقتًا'}</small></div><details className="real-help"><summary>طريقة التحكم</summary><p>WASD أو الأسهم للحركة والقيادة · F للسيارة · Shift للسرعة · V للمنظور · المسافة للطيران · E و Q للارتفاع. اسحب لتدوير الكاميرا، واضغط مطولًا على الأسهم للمشي.</p><p>السماء والشمس تقريبيتان حسب وقت الجهاز والمكان، والماء محاكاة بصرية وليسا طقسًا مباشرًا.</p></details><div className="real-touch-hint">اضغط مطولًا على الأسهم للحركة · اسحب المشهد لتدوير الكاميرا</div><div className="world-controls"><div className="dpad"><div/>{moveButton('arrowup', ArrowUp, 'تحرك للأمام')}<div/>{moveButton('arrowleft', ArrowLeft, 'تحرك لليسار')}{moveButton('arrowdown', ArrowDown, 'تحرك للخلف')}{moveButton('arrowright', ArrowRight, 'تحرك لليمين')}</div>{moveButton('shift', FastForward, 'اضغط مطولًا للسرعة')}<button className={`fly-button ${flying ? 'flying' : ''}`} onClick={toggleFlight}>{flying ? <Footprints size={19}/> : <Wind size={19}/>}<span>{flying ? 'الهبوط' : 'طيران'}</span></button>{flying && <div className="altitude-controls">{moveButton('e', Plus, 'ارتفاع')}{moveButton('q', Minus, 'انخفاض')}</div>}</div><div className="real-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · OpenFreeMap · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> · <a href={`${import.meta.env.BASE_URL}assets/terrain-attribution.html`} target="_blank" rel="noreferrer">مصادر التضاريس</a> عند توفرها · OpenGeoWorld · <a href={`${import.meta.env.BASE_URL}assets/vehicle-attribution.html`} target="_blank" rel="noreferrer">نموذج السيارة</a></div></>}
     {stats && streamStatus && <div className="real-stream" role="status">{streamStatus}</div>}
     {stats && <button className="real-car-button" onClick={() => state.current.toggleVehicle?.()}><CarFront size={16}/>{carStatus === 'driving' ? `انزل من السيارة · ${carSpeed} كم/س` : carStatus === 'parked' ? 'اركب / استدعِ السيارة' : 'استدعِ سيارة'}</button>}
     {stats && !state.current.driving && <button className="real-view-button" aria-pressed={firstPerson} onClick={toggleView}>{firstPerson ? <UserRound size={16}/> : <Eye size={16}/>} {firstPerson ? 'منظور الشخصية' : 'منظور العين'}</button>}

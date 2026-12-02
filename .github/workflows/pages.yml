@@ -43,6 +43,8 @@ jobs:
         run: node scripts/scene-browser-diagnostic.mjs
       - name: Check phone controls in browser
         run: node scripts/mobile-scene-diagnostic.mjs
+      - name: Check synthetic terrain loading and contact
+        run: node scripts/terrain-browser-diagnostic.mjs
       - name: Check vehicle controls in browser
         run: node scripts/driving-browser-diagnostic.mjs
       - name: Check vehicle touch controls
@@ -52,6 +54,8 @@ jobs:
       - name: Try live Alexandria in a real browser
         id: live_map
         continue-on-error: true
+        env:
+          SCENE_INLINE: 'true'
         run: node scripts/live-browser-diagnostic.mjs
       - name: Publish live diagnostic status
         if: always() && steps.live_map.outcome != 'skipped'
