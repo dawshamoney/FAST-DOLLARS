@@ -1,4 +1,5 @@
 import { bbox, inPolygon } from './vendor/opengeoworld/nature.js';
+import { buildSpatialIndex } from './spatial-index.js';
 
 // Metric coordinates are east/north; Three.js uses negative Z for north.
 function segmentDistanceSquared(x, y, a, b) {
@@ -23,13 +24,14 @@ export function createNavigation({ buildings, water, roads, proj, radius }) {
     return { outer, holes: (p.holes || []).map(r => r.map(([lat, lon]) => proj.toLocal(lat, lon))), box: bbox(outer), min: p.minHeight || 0, max: (p.minHeight || 0) + (p.height || 0) };
   };
   const obstacles = buildings.map(convert), waters = water.map(convert);
+  const nearbyObstacles = buildSpatialIndex(obstacles, radius, .35), nearbyWaters = buildSpatialIndex(waters, radius, .35);
   const bridges = roads.filter(r => r.bridge && !r.tunnel).map(r => ({ width: r.width || 4, line: r.line.map(([lat, lon]) => proj.toLocal(lat, lon)) }));
   const onBridge = (x, n) => bridges.some(({width, line}) => line.some((p, i) => i > 0 && segmentDistanceSquared(x, n, line[i-1], p) <= (width / 2) ** 2));
   function blocked(x, z, altitude = 0, flying = false) {
     const north = -z, bodyRadius = .35;
     if (Math.hypot(x, z) >= radius - bodyRadius) return true;
-    if (obstacles.some(p => altitude < p.max && altitude + 1.7 > p.min && touchesPolygon(x, north, p, bodyRadius))) return true;
-    return !flying && !onBridge(x, north) && waters.some(p => touchesPolygon(x, north, p, bodyRadius));
+    if (nearbyObstacles(x, north).some(p => altitude < p.max && altitude + 1.7 > p.min && touchesPolygon(x, north, p, bodyRadius))) return true;
+    return !flying && !onBridge(x, north) && nearbyWaters(x, north).some(p => touchesPolygon(x, north, p, bodyRadius));
   }
   // Substeps prevent tunnelling through narrow walls. If the diagonal is blocked, slide along it.
   function move(x, z, dx, dz, altitude = 0, flying = false) {

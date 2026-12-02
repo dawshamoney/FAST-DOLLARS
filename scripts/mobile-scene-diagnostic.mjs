@@ -16,7 +16,7 @@ try {
   await page.route('https://tiles.openfreemap.org/**',r=>new URL(r.request().url()).pathname==='/planet'?r.fulfill({json:{tiles:['https://tiles.openfreemap.org/test/{z}/{x}/{y}.pbf']}}):r.fulfill({status:200,body:tile,contentType:'application/x-protobuf'}));
   await page.route('https://s3.amazonaws.com/**',r=>r.abort());
   await page.goto(base);await page.getByRole('button',{name:'استكشف الإسكندرية'}).click();await page.getByRole('button',{name:'اذهب لكورنيش الإسكندرية'}).click();
-  await page.locator('.real-info').waitFor({timeout:60000}); const canvas=page.locator('.world-canvas');
+  await page.locator('.real-info').waitFor({state:'attached',timeout:60000}); const canvas=page.locator('.world-canvas');
   await page.waitForFunction(()=>!!document.querySelector('.world-canvas')?.dataset.geographic);
   const cdp=await context.newCDPSession(page), btn=page.getByRole('button',{name:'تحرك للأمام'}), rect=await btn.boundingBox();
   const point={x:rect.x+rect.width/2,y:rect.y+rect.height/2};

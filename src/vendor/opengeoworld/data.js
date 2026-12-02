@@ -764,7 +764,7 @@ export async function fetchElevation(proj, radius, log, z = 15) {
   const tiles = new Map();
   const jobs = [];
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-    jobs.push(loadImage(TERRARIUM(z, x, y)).then((img) => {
+    jobs.push(loadImage(TERRARIUM(z, ((x % 2 ** z) + 2 ** z) % 2 ** z, y)).then((img) => {
       const c = document.createElement('canvas');
       c.width = c.height = 256;
       const ctx = c.getContext('2d', { willReadFrequently: true });
