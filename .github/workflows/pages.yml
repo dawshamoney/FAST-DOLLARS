@@ -36,7 +36,18 @@ jobs:
         continue-on-error: true
         run: npm install --no-save --package-lock=false playwright-core
       - name: Check production startup and recovery
-        run: node scripts/browser-recovery-diagnostic.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          node scripts/browser-recovery-diagnostic.mjs > recovery-debug.log 2>&1
+          result=$?
+          cat recovery-debug.log
+          if [ "$result" -ne 0 ]; then
+            detail="$(grep -m1 -E 'Error|Timeout|FAIL|Assertion' recovery-debug.log || tail -1 recovery-debug.log)"
+            gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state=failure -f context="Recovery diagnostic detail" -f description="${detail:0:140}"
+          fi
+          exit "$result"
       - name: Check streamed neighbourhoods in browser
         run: node scripts/streaming-browser-diagnostic.mjs
       - name: Check simulated lighting and water in browser
