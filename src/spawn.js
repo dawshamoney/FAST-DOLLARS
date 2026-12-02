@@ -12,7 +12,10 @@ export function findStreetSpawn(roads, proj, navigation, maxDistance = 100) {
       const t = Math.max(0, Math.min(1, -(ax*dx+az*dz)/(length*length)));
       const cx=ax+t*dx, cz=az+t*dz;
       const gap=(road.width || 6)/2 + .8;
-      for (const side of [-1,1]) {
+      // OpenGeoWorld may omit a sidewalk on one-way roads or highways.
+      // A missing sides object is allowed for other callers; explicit false is not.
+      const sides = [...(road.sides?.left === false ? [] : [-1]), ...(road.sides?.right === false ? [] : [1])];
+      for (const side of sides) {
         const x=cx-side*dz/length*gap, z=cz+side*dx/length*gap, distance=Math.hypot(x,z);
         if (distance>maxDistance || (best && distance>=best.distance) || navigation.blocked(x,z)) continue;
         // Looking along the mapped road. This is a camera orientation, not a route.

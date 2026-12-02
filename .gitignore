@@ -4,3 +4,7 @@ dist/
 .env.*
 !.env.example
 *.log
+
+# Temporary local browser diagnostics and screenshots
+.cache/
+map-diagnostic/

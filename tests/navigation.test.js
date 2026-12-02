@@ -33,3 +33,23 @@ test('third-person camera stops before a building and can see over low walls', (
   assert.ok(n.cameraDistance(0,0,1.4,1,0,0,8,()=>0) < 2);
   assert.equal(n.cameraDistance(0,0,12,1,0,0,8,()=>0), 8);
 });
+
+test('indexed collision agrees with brute-force rectangles across a dense neighbourhood',()=>{
+  let seed=98;const random=()=>((seed=(seed*1664525+1013904223)>>>0)/2**32);
+  const buildings=[];
+  for(let i=0;i<350;i++){
+    const x=random()*450-225, n=random()*450-225, w=2+random()*12, h=2+random()*12;
+    buildings.push({outer:[[n,x],[n,x+w],[n+h,x+w],[n+h,x]],holes:[],height:10});
+  }
+  const proj={toLocal:(lat,lon)=>[lon,lat]};
+  const nav=createNavigation({buildings,water:[],roads:[],proj,radius:250});
+  for(let i=0;i<5000;i++){
+    const x=random()*480-240,n=random()*480-240;
+    const expected=Math.hypot(x,n)>=249.65 || buildings.some(({outer})=>{
+      const minX=outer[0][1],maxX=outer[1][1],minN=outer[0][0],maxN=outer[2][0];
+      const dx=Math.max(minX-x,0,x-maxX),dn=Math.max(minN-n,0,n-maxN);
+      return dx*dx+dn*dn<.35*.35;
+    });
+    assert.equal(nav.blocked(x,-n),expected);
+  }
+});
