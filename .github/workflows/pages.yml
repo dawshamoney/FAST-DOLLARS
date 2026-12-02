@@ -11,6 +11,7 @@ permissions:
   pages: write
   id-token: write
   statuses: write
+  checks: write
 
 concurrency:
   group: pages
@@ -48,6 +49,12 @@ jobs:
             gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state=failure -f context="Recovery diagnostic detail" -f description="${detail:0:140}"
           fi
           exit "$result"
+      - name: Check language, search and location
+        run: node scripts/language-location-diagnostic.mjs
+      - name: Build and check itch iframe
+        run: |
+          ITCH_BUILD=true VITE_STATIC_MODE=true npm run build -- --outDir .cache/itch-dist
+          node scripts/itch-build-diagnostic.mjs
       - name: Check streamed neighbourhoods in browser
         run: node scripts/streaming-browser-diagnostic.mjs
       - name: Check simulated lighting and water in browser
@@ -66,6 +73,15 @@ jobs:
         id: live_map
         continue-on-error: true
         run: node scripts/live-browser-diagnostic.mjs
+      # Fixed public coordinates only. Chunk the capture into check-run summaries for visual review.
+      - name: Record fixed city capture for review
+        if: always() && steps.live_map.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -c 'import base64,json,os; s=base64.b64encode(open("map-diagnostic/city-review.jpg","rb").read()).decode(); [json.dump({"name":f"City capture {i//50000+1}","head_sha":os.environ["GITHUB_SHA"],"status":"completed","conclusion":"success","output":{"title":"Fixed public Alexandria capture","summary":s[i:i+50000]}},open(f"map-diagnostic/check-{i//50000+1}.json","w")) for i in range(0,len(s),50000)]'
+          for part in map-diagnostic/check-*.json; do gh api -X POST "repos/${{ github.repository }}/check-runs" --input "$part" > /dev/null || exit 1; done
       - name: Publish live diagnostic status
         if: always() && steps.live_map.outcome != 'skipped'
         continue-on-error: true

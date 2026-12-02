@@ -8,3 +8,7 @@ dist/
 # Temporary local browser diagnostics and screenshots
 .cache/
 map-diagnostic/
+
+# Generated user-facing media and packaged builds (kept in the workspace)
+showcase/
+release/

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   // GitHub project pages live under /FAST-DOLLARS/ rather than the host root.
-  base: process.env.GITHUB_PAGES === 'true' ? '/FAST-DOLLARS/' : '/',
+  base: process.env.ITCH_BUILD === 'true' ? './' : process.env.GITHUB_PAGES === 'true' ? '/FAST-DOLLARS/' : '/',
   plugins: [react()],
   server: {
     host: '0.0.0.0',

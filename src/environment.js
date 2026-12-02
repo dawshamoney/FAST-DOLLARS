@@ -42,7 +42,7 @@ export function createEnvironment(scene) {
     sky.position.copy(camera.position);
     sun.position.copy(direction).multiplyScalar(300);
     sun.intensity = .05 + day * 2.0;
-    hemisphere.intensity = .22 + day * 1.5;
+    hemisphere.intensity = .65 + day * 1.05;
     hemisphere.color.set(day > .15 ? '#e4efff' : '#7086b3');
     scene.fog.color.set(day > .15 ? '#b4c7d1' : '#182438');
   }

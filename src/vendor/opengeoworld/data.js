@@ -1,5 +1,6 @@
 // Data fetching: OSM buildings (Overpass) and elevation (AWS Terrain Tiles, Terrarium encoding).
 import { inFrance } from './geo.js';
+import { sampleTilePixels } from '../../terrain-sampler.js';
 // Everything is converted to a local metric frame centred on the picked point:
 // east (m), north (m). Good enough for areas of a few km.
 
@@ -778,17 +779,8 @@ export async function fetchElevation(proj, radius, log, z = 15) {
   log(`Elevation: loading ${jobs.length} terrain tile(s)…`);
   await Promise.all(jobs);
 
-  const px = (gx, gy) => {
-    const tx = Math.floor(gx / 256), ty = Math.floor(gy / 256);
-    const t = tiles.get(`${tx}/${ty}`);
-    if (!t) return 0;
-    const ix = Math.min(255, Math.max(0, gx - tx * 256)), iy = Math.min(255, Math.max(0, gy - ty * 256));
-    return t[iy * 256 + ix];
-  };
   return (lat, lon) => {
     const gx = lon2x(lon, z) * 256 - 0.5, gy = lat2y(lat, z) * 256 - 0.5;
-    const fx = Math.floor(gx), fy = Math.floor(gy), ax = gx - fx, ay = gy - fy;
-    const a = px(fx, fy), b = px(fx + 1, fy), c = px(fx, fy + 1), d = px(fx + 1, fy + 1);
-    return (a * (1 - ax) + b * ax) * (1 - ay) + (c * (1 - ax) + d * ax) * ay;
+    return sampleTilePixels(tiles, x0, x1, y0, y1, gx, gy);
   };
 }

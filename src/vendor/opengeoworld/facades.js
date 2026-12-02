@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 
 // Rooh integration: facade images are hosted with the application, not relative to the bundle.
-const LIB_BASE = new URL(`${import.meta.env.BASE_URL}assets/geoworld/facades/`, window.location.origin);
+const LIB_BASE = new URL(`${import.meta.env.BASE_URL}assets/geoworld/facades/`, document.baseURI);
 const STOREY = 3; // metres: the storey height the photo tiles' aspect ratios refer to
 let libPromise = null;
 
