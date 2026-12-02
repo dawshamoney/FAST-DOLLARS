@@ -85,3 +85,7 @@
 .language-switch{position:fixed;z-index:200;top:10px;left:50%;transform:translateX(-50%);min-width:76px;padding:7px 10px;background:#100c22ef;border:1px solid #c4a8ff88;border-radius:6px;color:white;font:600 12px system-ui;box-shadow:0 2px 12px #0005}
 html[dir=ltr] .earth-workspace{direction:ltr}html[dir=ltr] .earth-places button,html[dir=ltr] .join-modal form{text-align:left}
 .place-search{width:min(100%,500px);display:grid;gap:6px;text-align:start;margin:10px 0;font-size:12px}.place-search form{display:grid;gap:4px}.place-search form>div{display:flex;gap:5px}.place-search input{min-width:0;flex:1;padding:9px;background:#fff;color:#151124;border:1px solid #aaa;border-radius:4px}.place-search button{padding:8px 12px;border:1px solid #9edeea;background:#1b3040;color:white;border-radius:4px}.place-search button:disabled{opacity:.5}.place-search small{color:#c6bdd4;line-height:1.5}.place-search ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.place-search li button{width:100%;text-align:start}.place-search .locate-button{display:flex;gap:6px;align-items:center;justify-content:center}.place-search p{color:#ffd7ac}.earth-consent{overflow:auto}.earth-sidebar .place-search{width:100%}
+/* Long consent and search content must remain reachable on small screens. */
+.earth-consent{justify-content:flex-start}
+.earth-consent .place-search button,.earth-consent .place-search small{margin-top:0}
+@media(max-width:650px){.earth-sidebar{max-height:42%;overflow-y:auto}.earth-map-wrap{min-height:120px}}

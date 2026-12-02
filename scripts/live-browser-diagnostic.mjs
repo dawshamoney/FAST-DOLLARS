@@ -43,7 +43,6 @@ try {
   if (!await page.getByRole('button',{name:/انزل من السيارة/}).count()) throw new Error('Could not enter car at live Alexandria spawn');
   await page.waitForFunction(()=>document.querySelector('.world-canvas')?.dataset.carModel==='ready',null,{timeout:30000});
   await page.screenshot({path:'map-diagnostic/alexandria-driving.png', timeout:45000});
-  await page.screenshot({path:'map-diagnostic/driving-review.jpg',type:'jpeg',quality:40,timeout:45000});
   await page.getByRole('button',{name:/انزل من السيارة/}).click();
   if (!await page.getByRole('button',{name:'اركب / استدعِ السيارة'}).count()) throw new Error('Could not exit car at live Alexandria spawn');
   await page.getByRole('button', {name:'طيران'}).click();

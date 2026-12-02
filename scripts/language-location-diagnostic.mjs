@@ -28,5 +28,6 @@ try {
  await page.getByRole('button',{name:'اختر مكانًا',exact:true}).click(); await page.getByRole('button',{name:'انتقل إلى موقعي'}).waitFor();
  await ctx.clearPermissions();await page.getByRole('button',{name:'انتقل إلى موقعي'}).click();await page.getByText(/رُفض إذن الموقع/).waitFor();
  assert.deepEqual(errors,[]); await ctx.close();
+ const mobile=await browser.newContext({viewport:{width:375,height:667},isMobile:true,hasTouch:true});const phone=await mobile.newPage();await phone.goto(base);await phone.getByRole('button',{name:'استكشف الإسكندرية'}).click();await phone.getByRole('button',{name:'انتقل إلى موقعي'}).scrollIntoViewIfNeeded();await phone.locator('.earth-consent').evaluate(el=>{el.scrollTop=el.scrollHeight});assert.ok(await phone.locator('.earth-consent').evaluate(el=>el.scrollTop>0),'phone consent remains scrollable');await mobile.close();
  console.log('PASS: language switching, explicit search, geolocation consent, nearby spawn and denial');
 } finally {await browser?.close();server.kill();}

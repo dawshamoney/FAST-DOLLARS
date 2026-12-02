@@ -22,6 +22,8 @@ function PlaceSearch({onTravel}) {
   const lang = useLanguage();
   const [query,setQuery] = useState(''), [results,setResults] = useState([]), [message,setMessage] = useState(''), [busy,setBusy] = useState(false);
   const en = lang === 'en';
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
   const search = async e => {
     e.preventDefault(); const q=query.trim(); if(q.length < 2 || busy) return;
     setBusy(true); setMessage(''); setResults([]);
@@ -35,20 +37,22 @@ function PlaceSearch({onTravel}) {
     } catch {setMessage('failed');} finally {clearTimeout(timer);setBusy(false);}
   };
   const locate = () => {
+    if (message === 'locating') return;
     if (!navigator.geolocation) {setMessage('unsupported');return;}
     setMessage('locating');
     navigator.geolocation.getCurrentPosition(position=>{
+      if (!alive.current) return;
       const point=parseCoordinates(position.coords.latitude,position.coords.longitude);
       if (!point) {setMessage('coverage');return;}
       setMessage('');onTravel({name:'موقعي التقريبي',...point,precise:true});
-    },error=>setMessage(error.code===1?'denied':'location-failed'),{enableHighAccuracy:false,timeout:15000,maximumAge:30000});
+    },error=>{if (alive.current) setMessage(error.code===1?'denied':'location-failed');},{enableHighAccuracy:false,timeout:15000,maximumAge:30000});
   };
   const messages={empty:en?'No results. Try another name or use coordinates.':'لا توجد نتائج. جرّب اسمًا آخر أو استخدم الإحداثيات.',failed:en?'Search is unavailable. Try again or use the map and coordinates.':'البحث غير متاح. حاول مجددًا أو استخدم الخريطة والإحداثيات.',locating:en?'Waiting for browser location permission…':'في انتظار إذن الموقع من المتصفح…',unsupported:en?'Location is not supported by this browser.':'المتصفح لا يدعم تحديد الموقع.',coverage:en?'Your location is outside map coverage near the poles.':'موقعك خارج نطاق تغطية الخريطة قرب القطب.',denied:en?'Location permission was denied or blocked by the embedding site.':'رُفض إذن الموقع أو حجبته الصفحة المستضيفة.', 'location-failed':en?'Could not determine your location. Try coordinates.':'تعذّر تحديد الموقع. جرّب الإحداثيات.'};
   return <div className="place-search">
     <form onSubmit={search}><label htmlFor="place-query">{en?'Search a city or place':'ابحث عن مدينة أو مكان'}</label><div><input id="place-query" value={query} onChange={e=>setQuery(e.target.value)} maxLength={160} placeholder={en?'City, address or landmark':'مدينة أو عنوان أو معلم'}/><button type="submit" disabled={busy || query.trim().length<2}>{busy?'…':en?'Search':'بحث'}</button></div></form>
     <small>{en?'Search sends your query to Photon’s public demo (no availability guarantee). Do not enter private information.':'البحث يرسل النص إلى خدمة Photon التجريبية دون ضمان التوافر. لا تكتب معلومات خاصة.'}</small>
     {results.length>0 && <ul>{results.map((place,i)=><li key={i}><button onClick={()=>onTravel(place)}>{place.name}</button></li>)}</ul>}
-    <button type="button" className="locate-button" onClick={locate}><LocateFixed size={15}/>{en?'Go to my location':'انتقل إلى موقعي'}</button>
+    <button type="button" className="locate-button" disabled={message === 'locating'} onClick={locate}><LocateFixed size={15}/>{en?'Go to my location':'انتقل إلى موقعي'}</button>
     <small>{en?'Permission is requested only when pressed. Your location is approximate; a safe nearby point may be used.':'لن يُطلب الإذن إلا عند الضغط. الموقع تقريبي وقد تبدأ من نقطة آمنة قريبة.'}</small>
     {message && <p role="status">{messages[message]}</p>}
   </div>;
