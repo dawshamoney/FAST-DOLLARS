@@ -57,6 +57,10 @@ try {
   const after = await page.locator('.city-map-bottom b').innerText();
   if (before === after) throw new Error('3D city map did not pan');
   await page.screenshot({path:'map-diagnostic/alexandria-city-map.png', timeout:45000});
+  await page.setViewportSize({width:1280,height:720});
+  await page.waitForTimeout(500);
+  await page.screenshot({path:'map-diagnostic/city-review.jpg',type:'jpeg',quality:65,timeout:45000});
+  await page.setViewportSize({width:960,height:700});
   await page.getByRole('button',{name:'إغلاق استعراض المدينة'}).click();
   if (!await page.locator('.real-info').count()) throw new Error('Could not return to walk mode');
   if (errors.length) throw new Error('Browser errors: ' + errors.join('; '));

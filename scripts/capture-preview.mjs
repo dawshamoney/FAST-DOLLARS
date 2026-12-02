@@ -14,18 +14,7 @@ try{
  await page.screenshot({path:`${out}/01-valley.png`});
  await page.getByRole('button',{name:'طيران',exact:true}).click();await page.keyboard.down('w');await page.waitForTimeout(3500);await page.keyboard.up('w');
  await page.screenshot({path:`${out}/02-flight.png`});
- // Point the camera toward the coast by moving further through the fictional valley.
- await page.keyboard.down('w');await page.waitForTimeout(3500);await page.keyboard.up('w');await page.screenshot({path:`${out}/03-coast.png`});
- await page.getByRole('button',{name:'وقت الليل'}).click();await page.waitForTimeout(1500);await page.screenshot({path:`${out}/04-night.png`});
- await page.getByRole('button',{name:'وقت النهار'}).click();
- // Record only the actual WebGL canvas, no overlays or external footage.
- const supported=await page.evaluate(()=>MediaRecorder.isTypeSupported('video/webm;codecs=vp9'));if(!supported)throw Error('VP9 WebM recording unsupported');
- await page.evaluate(()=>{const canvas=document.querySelector('.world-canvas'); const rec=new MediaRecorder(canvas.captureStream(24),{mimeType:'video/webm;codecs=vp9',videoBitsPerSecond:2500000});window.roohChunks=[];rec.ondataavailable=e=>{if(e.data.size)window.roohChunks.push(e.data)};window.roohRecorder=rec;rec.start();});
- await page.keyboard.down('s');await page.waitForTimeout(8000);await page.keyboard.up('s');
- await page.mouse.move(650,350);await page.mouse.down();await page.mouse.move(850,355,{steps:30});await page.mouse.up();
- await page.keyboard.down('w');await page.waitForTimeout(8000);await page.keyboard.up('w');
- await page.getByRole('button',{name:'وقت الليل'}).click();await page.waitForTimeout(6500);await page.getByRole('button',{name:'وقت النهار'}).click();await page.waitForTimeout(7500);
- const data=await page.evaluate(async()=>{await new Promise(resolve=>{window.roohRecorder.onstop=resolve;window.roohRecorder.stop()});const blob=new Blob(window.roohChunks,{type:'video/webm'});return await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(blob)})});
- await writeFile(`${out}/rooh-valley-preview.webm`,Buffer.from(data,'base64'));
- if(errors.length)throw Error(errors.join('; '));console.log('PASS: fictional valley screenshots and 30+ second WebM captured');
+ await page.getByRole('button',{name:'وقت الليل'}).click();await page.waitForTimeout(1800);await page.screenshot({path:`${out}/04-night.png`});
+ await page.getByRole('button',{name:'خريطة الوادي'}).click();await page.waitForTimeout(500);await page.screenshot({path:`${out}/03-valley-map.png`});
+ if(errors.length)throw Error(errors.join('; '));console.log('PASS: fictional valley, flight, map and night screenshots captured');
 } finally {await browser?.close();server.kill();}
