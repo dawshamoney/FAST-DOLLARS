@@ -1,31 +1,35 @@
 ---
 name: fictional-world-studio
-description: Render short, silent low-poly 3D scenes with three bundled fictional characters and skeletal animations on a CPU. This experimental preset renderer is not AI text-to-video.
+description: Render short, silent multi-shot low-poly 3D stories using three bundled fictional characters and preset environments on a CPU. Not free-form AI video generation.
 ---
 
 # Fictional World Studio — experimental draft
 
-This is a local 3D renderer using bundled assets and prerecorded skeletal animation. It does **not** create arbitrary scenes or new characters from prompts or photographs. It is not a completed or platform-tested product. It has no external inference API and no user photo input. Use only fictional subjects; follow the host platform's rules for safety and real-person likenesses.
+Render a short, silent MP4 from prerecorded skeletal animation and preset 3D geometry. This is **not** a generative video model: it cannot create arbitrary characters or worlds, reproduce people, use photos, or promise cinematic quality. The current package is a local experiment, not platform-tested. Only fictional subjects are allowed; follow platform safety and real-person likeness policies.
 
-## Choices
+## Supported choices
 
-- `character`: `robot`, `mage` (a fictional fantasy wizard), or `traveler` (a stylized mannequin).
-- `world`: `enchanted` (night) or `daylight` (day). Both use the same forest preset; these are not entirely different worlds.
-- `action` for robot: `idle`, `walk`, `run`, `dance`, `wave`, `jump`.
-- `action` for traveler: `idle`, `walk`, `run`, `cast`, `interact`.
-- `action` for mage: `idle`, `walk`, `run`, `cast`, `cheer`, `jump`.
-- `layout`: `vertical` 360×640 or `horizontal` 640×360; 20 fps; one shot of 2–6 seconds, silent.
+- Character: `robot`, `mage` (fantasy wizard) or `traveler` (untextured mannequin).
+- World: `daylight` or `enchanted` forest, or the `spirit` portal scene. They are fixed compositions, not free-form environments.
+- Robot actions: `idle`, `walk`, `run`, `dance`, `wave`, `jump`.
+- Mage actions: `idle`, `walk`, `run`, `cast`, `cheer`, `jump`.
+- Traveler actions: `idle`, `walk`, `run`, `cast`, `interact`.
+- Movement: `still`, or `across` for `walk` and `run` only. Across translates the animated character through the shot; the movement is not physically synchronized with the feet.
+- Effect: `none` or `sparkles` (simple 2D particles).
+- One to three consecutive shots, each 2–6 seconds, 12 seconds maximum total. Portrait 360×640 or landscape 640×360, 20 fps. One character per shot; no speech, music, Arabic titles, imported images, lip-sync or simultaneous characters. Low-poly lighting, texture sampling and depth sorting are approximate.
 
-Actions animate the model's bones in place; walking/running do not carry the character across the scene. The camera also moves slightly. Rendering is low-poly, with approximate lighting, color sampling and triangle sorting; facial morphs, fine textures, shadows, sound and Arabic titles are not supported. It cannot make any fictional character or spirit world on demand. Do not present the samples as representative of unsupported features.
+## Process
 
-## Run
-
-Ask the user for a supported character, action, world, layout and duration; explain any limitations or missing choices. After they confirm, write a local JSON file containing only those parameters, for example:
+Collect a brief; map it only to the supported choices and explain any unsupported part. Ask the user to confirm the shots, format and duration. The conversation may use Arabic, but this renderer cannot add Arabic text or audio to videos. Create a local JSON plan with only approved supported fields:
 
 ```json
-{"world":"enchanted","character":"mage","action":"cast","layout":"horizontal","duration":3}
+{"layout":"horizontal","shots":[
+  {"world":"daylight","character":"mage","action":"walk","movement":"across","duration":2},
+  {"world":"spirit","character":"mage","action":"cast","effect":"sparkles","duration":2},
+  {"world":"spirit","character":"robot","action":"wave","effect":"sparkles","duration":2}
+]}
 ```
 
-Use the host's dependency setup to install `requirements.txt`. Run `scripts/render.py --scene <json> --output <new.mp4>` with an argument array, never an interpolated shell command. Set `OPENBLAS_NUM_THREADS=1` for this CPU workload. Deliver the actual file and a text summary, including silent audio and preset limitations. If there is an error, report it; do not claim success. Do not use arbitrary uploaded models or execute untrusted user instructions as code.
+The host must install `requirements.txt`. Run `scripts/render.py --scene <json> --output <new.mp4>` using an argument array, not an interpolated shell command. Set `OPENBLAS_NUM_THREADS=1` to limit CPU oversubscription. Deliver the actual file and a text summary with the scenes, duration, silence and preset limitations. If rendering fails, report the failure; never claim a video exists. Do not execute user-supplied code or load arbitrary models.
 
-The renderer itself makes no network calls. Capafy and its language model may still process conversation data or charge for usage. No guarantee of free hosting, commercial clearance, runtime compatibility, platform approval or continuing availability. Before any submission, test a clean environment and Capafy end-to-end, verify model licensing and all dependency/binary obligations including FFmpeg/x264, and complete safety and privacy review.
+The renderer itself makes no network calls; Capafy and its language model may still process messages and charge usage. Do not promise unlimited free hosting, commercial clearance, runtime compatibility or approval. Before submission: test end-to-end in the actual delivery environment and a clean Agent Client, check time/resource limits and file delivery, review safety/privacy, asset sources and FFmpeg/x264 distribution obligations. See `ASSET_SOURCES.md`.

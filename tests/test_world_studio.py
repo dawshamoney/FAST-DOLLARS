@@ -66,6 +66,41 @@ class WorldStudioTests(unittest.TestCase):
             result=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-i',str(out),'-f','null','-'],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
 
+    def test_story_validation_and_movement(self):
+        legacy=studio.validate_story({'duration':2})
+        self.assertEqual(legacy['shots'][0]['movement'],'still')
+        valid=studio.validate_story({'layout':'horizontal','shots':[{'world':'spirit','character':'mage','action':'walk','duration':2,'movement':'across','effect':'sparkles'}]})
+        shot=valid['shots'][0]
+        class Actor:
+            def geometry(self,action,time):
+                return [(np.array([[0.,0.,0.],[1.,0.,0.],[0.,1.,0.]]),np.array([[0,1,2]]),np.array([1,1,1]))]
+        start=studio.actor_geometry(Actor(),shot,0)[0][0]
+        later=studio.actor_geometry(Actor(),shot,1)[0][0]
+        self.assertAlmostEqual(float((later-start)[0,0]),2.0)
+        bad=[{'shots':[]},{'shots':[{}]*4},{'shots':[{'duration':6}]*3},
+             {'shots':[{'movement':'across','action':'idle'}]},
+             {'shots':[{'world':'spirit','effect':[]}]},
+             {'shots':[{'character':'mage','action':'dance'}]},
+             {'shots':[{'duration':True}]},{'shots':[{'world':'spirit','url':'https://example.com'}]},
+             {'shots':[{}],'code':'execute'}, {'shots':'bad'}]
+        for scene in bad:
+            with self.subTest(scene=scene), self.assertRaises(ValueError): studio.validate_story(scene)
+
+    def test_story_renders_three_shots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/'story.mp4'
+            cmd=[sys.executable,str(ROOT/'world-studio/scripts/render.py'),'--scene',str(ROOT/'world-studio/examples/spirit-story.json'),'--output',str(out)]
+            result=subprocess.run(cmd,env={**os.environ,'OPENBLAS_NUM_THREADS':'1'},capture_output=True,text=True,timeout=120)
+            self.assertEqual(result.returncode,0,result.stderr)
+            info=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-hide_banner','-i',str(out)],capture_output=True,text=True).stderr
+            self.assertIn('Duration: 00:00:06.00',info); self.assertIn('640x360',info); self.assertNotIn('Audio:',info)
+            frames=[]
+            for timestamp in ('0.5','2.5','4.5'):
+                r=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-ss',timestamp,'-i',str(out),'-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','-'],capture_output=True,timeout=30)
+                self.assertEqual(r.returncode,0,r.stderr); self.assertEqual(len(r.stdout),640*360*3)
+                frames.append(r.stdout)
+            self.assertNotEqual(frames[0],frames[1]); self.assertNotEqual(frames[1],frames[2])
+
     def test_validation_rejects_unsafe_or_unsupported_inputs(self):
         invalid=[{'action':'arbitrary'}, {'world':'space'}, {'layout':[]}, {'duration':True},
                  {'duration':7}, {'character':'mage','action':'dance'}, {'character':[]}, {'asset':'../../x'}, {'duration':2,'url':'https://example.com'}, []]

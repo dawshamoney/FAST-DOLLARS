@@ -1,0 +1,8 @@
+{
+  "layout": "horizontal",
+  "shots": [
+    {"world":"daylight", "character":"mage", "action":"walk", "movement":"across", "duration":2},
+    {"world":"spirit", "character":"mage", "action":"cast", "effect":"sparkles", "duration":2},
+    {"world":"spirit", "character":"robot", "action":"wave", "effect":"sparkles", "duration":2}
+  ]
+}

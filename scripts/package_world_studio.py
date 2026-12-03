@@ -5,7 +5,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 root=Path(__file__).resolve().parents[1]
 folder=root/'world-studio'
 files=['SKILL.md','requirements.txt','ASSET_SOURCES.md','scripts/render.py',
-       'examples/enchanted.json','examples/daylight-dance.json','examples/mage-spell.json','examples/traveler-walk.json',
+       'examples/enchanted.json','examples/daylight-dance.json','examples/mage-spell.json','examples/traveler-walk.json','examples/spirit-story.json',
        'assets/robot/RobotExpressive.glb','assets/robot/LICENSE.txt',
        'assets/mage/Mage.glb','assets/mage/LICENSE.txt',
        'assets/traveler/survivor.glb','assets/traveler/LICENSE.txt',

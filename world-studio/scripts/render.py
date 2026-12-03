@@ -20,7 +20,8 @@ ACTIONS = {'robot': {'walk': 'Walking', 'run': 'Running', 'dance': 'Dance', 'wav
            'mage': {'walk': 'Walking_A', 'run': 'Running_A', 'idle': 'Idle', 'cast': 'Spellcast_Long', 'cheer': 'Cheer', 'jump': 'Jump_Full_Short'},
            'traveler': {'idle': 'Idle_Loop', 'walk': 'Walk_Loop', 'run': 'Sprint_Loop', 'cast': 'Spell_Simple_Shoot', 'interact': 'Interact'}}
 WORLDS = {'enchanted': ((12, 18, 48), (69, 66, 117), (54, 87, 75)),
-          'daylight': ((73, 145, 201), (191, 219, 211), (95, 149, 78))}
+          'daylight': ((73, 145, 201), (191, 219, 211), (95, 149, 78)),
+          'spirit': ((13, 9, 43), (72, 42, 112), (55, 41, 79))}
 
 
 def normalize(v):
@@ -163,59 +164,116 @@ def validate(data):
     return world,character,action,layout,duration
 
 
+def validate_story(scene):
+    """Normalize legacy single-shot plans and new bounded storyboards."""
+    if not isinstance(scene,dict): raise ValueError('Scene must be an object.')
+    if 'shots' not in scene:
+        world,character,action,layout,duration=validate(scene)
+        return {'layout':layout,'shots':[{'world':world,'character':character,'action':action,'duration':duration,'movement':'still','effect':'none'}]}
+    if set(scene)-{'layout','shots'}: raise ValueError('Story accepts only layout and shots.')
+    layout=scene.get('layout','vertical'); shots=scene['shots']
+    if not isinstance(layout,str) or layout not in SIZES or not isinstance(shots,list) or not 1<=len(shots)<=3:
+        raise ValueError('Choose a valid layout and 1–3 shots.')
+    normalized=[]
+    for shot in shots:
+        if not isinstance(shot,dict) or set(shot)-{'world','character','action','duration','movement','effect'}:
+            raise ValueError('Shot contains an unsupported field.')
+        world,character,action,_,duration=validate({**{k:v for k,v in shot.items() if k not in ('movement','effect')},'layout':layout})
+        movement=shot.get('movement','still'); effect=shot.get('effect','none')
+        if not isinstance(movement,str) or movement not in ('still','across') or not isinstance(effect,str) or effect not in ('none','sparkles'):
+            raise ValueError('Unsupported movement or effect.')
+        if movement=='across' and action not in ('walk','run'):
+            raise ValueError('Moving across is only supported with walk or run.')
+        normalized.append({'world':world,'character':character,'action':action,'duration':duration,'movement':movement,'effect':effect})
+    if sum(s['duration'] for s in normalized)>12: raise ValueError('Story must not exceed 12 seconds.')
+    return {'layout':layout,'shots':normalized}
+
+
+def actor_geometry(actor, shot, time):
+    """Sample the skeletal animation and optionally translate the whole character."""
+    geom=actor.geometry(ACTIONS[shot['character']][shot['action']],time)
+    scale={'mage':1.55,'traveler':2.0,'robot':1.0}[shot['character']]
+    if shot['movement']=='across':
+        progress=min(max(time/shot['duration'],0),1)
+        angle=math.pi/2
+        rotation=np.array([[math.cos(angle),0,math.sin(angle)],[0,1,0],[-math.sin(angle),0,math.cos(angle)]])
+        return [((v*scale)@rotation.T+np.array([-2.0+4.0*progress,0,0]),f,c) for v,f,c in geom]
+    return [(v*scale,f,c) for v,f,c in geom]
+
+
+def box_geometry(center, size, color):
+    x,y,z=center; a,b,c=np.array(size)/2
+    v=np.array([(x-a,y-b,z-c),(x+a,y-b,z-c),(x+a,y+b,z-c),(x-a,y+b,z-c),
+                (x-a,y-b,z+c),(x+a,y-b,z+c),(x+a,y+b,z+c),(x-a,y+b,z+c)])
+    f=np.array([(0,1,2),(0,2,3),(4,6,5),(4,7,6),(0,4,5),(0,5,1),
+                (3,2,6),(3,6,7),(1,5,6),(1,6,2),(0,3,7),(0,7,4)])
+    return v,f,np.array(color)
+
+
+def prepare_world(world, width, height, assets):
+    sky,horizon,ground=WORLDS[world]
+    bg=Image.new('RGB',(width,height)); draw=ImageDraw.Draw(bg)
+    for y in range(height):
+        f=min(1,y/(height*.75)); draw.line((0,y,width,y),fill=tuple(int(a*(1-f)+b*f) for a,b in zip(sky,horizon)))
+    tree,oak,rock,shroom=assets
+    if world=='spirit':
+        # A stylized portal and stones instead of the forest; all generated locally.
+        fixed=[box_geometry((-3.8,2,-5),(.45,4,.55),(149,124,191)),box_geometry((3.8,2,-5),(.45,4,.55),(149,124,191)),
+               box_geometry((0,4,-5),(8,.45,.55),(174,150,208)),
+               box_geometry((0,2,-5.2),(7.2,3.7,.1),(101,72,160))]
+        settings=[(rock,(-3,0,.3),1.5),(rock,(3,0,-1),1.5),(shroom,(-1.9,0,1.1),1.8),(shroom,(2.3,0,.6),1.5)]
+    else:
+        fixed=[]
+        settings=[(tree,(-4.5,0,-2),3.5),(tree,(4.5,0,-2.5),3.8),(tree,(-5.5,0,1),3.2),
+                  (oak,(3.2,0,-5),3.8),(tree,(-2.6,0,-6),3.2),(rock,(-2.8,0,.3),1.6),(rock,(2.8,0,-1.1),1.3),
+                  (shroom,(-1.9,0,1.1),1.8),(shroom,(2.3,0,.6),1.5)]
+    for meshes,pos,scale in settings:
+        for vertices,faces,color in meshes: fixed.append((vertices*scale+pos,faces,color))
+    floor=(np.array([[-10,-.01,-25],[-10,-.01,8],[10,-.01,8],[10,-.01,-25]]),np.array([[0,1,2],[0,2,3]]),np.array(ground))
+    return bg,[floor]+fixed
+
+
 def render_frames(scene, output):
-    world,character,action,layout,duration=validate(scene)
+    story=validate_story(scene)
     dest=Path(output)
     if dest.suffix.lower()!='.mp4' or dest.exists(): raise ValueError('Output must be a new .mp4 file.')
     dest.parent.mkdir(parents=True,exist_ok=True)
     actor_path={'robot':'robot/RobotExpressive.glb','mage':'mage/Mage.glb','traveler':'traveler/survivor.glb'}
-    actor=GLB(ASSETS/actor_path[character])
-    tree=GLB(ASSETS/'nature/tree_pineTallA.glb').geometry()
-    oak=GLB(ASSETS/'nature/tree_oak.glb').geometry()
-    rock=GLB(ASSETS/'nature/rock_largeA.glb').geometry()
-    shroom=GLB(ASSETS/'nature/mushroom_redGroup.glb').geometry()
-    w,h=SIZES[layout]; fps=20
-    sky,horizon,ground=WORLDS[world]
-    bg=Image.new('RGB',(w,h)); draw=ImageDraw.Draw(bg)
-    for y in range(h):
-        f=min(1,y/(h*.75)); draw.line((0,y,w,y),fill=tuple(int(a*(1-f)+b*f) for a,b in zip(sky,horizon)))
-    # A slow moving camera, physical geometry, and sampled skeletal motion.
-    settings=[(tree,(-4.5,0,-2),3.5),(tree,(4.5,0,-2.5),3.8),(tree,(-5.5,0,1),3.2),
-              (oak,(3.2,0,-5),3.8),(tree,(-2.6,0,-6),3.2),(rock,(-2.8,0,.3),1.6),(rock,(2.8,0,-1.1),1.3),
-              (shroom,(-1.9,0,1.1),1.8),(shroom,(2.3,0,.6),1.5)]
-    fixed=[]
-    for meshes,pos,scale in settings:
-        for vertices,faces,color in meshes: fixed.append((vertices*scale+pos,faces,color))
-    floor=(np.array([[-10,-.01,-25],[-10,-.01,8],[10,-.01,8],[10,-.01,-25]]),np.array([[0,1,2],[0,2,3]]),np.array(ground))
+    actors={name:GLB(ASSETS/actor_path[name]) for name in {s['character'] for s in story['shots']}}
+    assets=[GLB(ASSETS/('nature/'+name+'.glb')).geometry() for name in ('tree_pineTallA','tree_oak','rock_largeA','mushroom_redGroup')]
+    w,h=SIZES[story['layout']]; fps=20
+    worlds={name:prepare_world(name,w,h,assets) for name in {s['world'] for s in story['shots']}}
     cmd=[imageio_ffmpeg.get_ffmpeg_exe(),'-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(fps),'-i','-','-an','-c:v','libx264','-preset','veryfast','-crf','21','-pix_fmt','yuv420p','-movflags','+faststart',str(dest)]
     process=subprocess.Popen(cmd,stdin=subprocess.PIPE,stderr=subprocess.PIPE)
     try:
-        for frame in range(duration*fps):
-            t=frame/fps; im=bg.copy(); painter=ImageDraw.Draw(im)
-            if world=='enchanted':
-                painter.ellipse((w*.70,h*.10,w*.82,h*.10+w*.12),fill=(204,200,182))
-            camera=np.array([4.3+0.3*math.sin(t*.35),4.1,12.0]); target=np.array([0,2.0,0])
-            forward=normalize(target-camera); right=normalize(np.cross(forward,[0,1,0])); up=np.cross(right,forward)
-            light=normalize(np.array([-.5,1.2,1.0])); faces_to_draw=[]
-            actor_geom=actor.geometry(ACTIONS[character][action],t)
-            if character in ('mage','traveler'):
-                scale=1.55 if character=='mage' else 2.0
-                actor_geom=[(v*scale,f,c) for v,f,c in actor_geom]
-            for vertices,faces,color in [floor]+fixed+actor_geom:
-                rel=vertices-camera; depth=rel@forward; projected=np.c_[w/2+(rel@right)*(min(w,h)*1.9)/np.maximum(depth,.01),h*.56-(rel@up)*(min(w,h)*1.9)/np.maximum(depth,.01)]
-                tri=vertices[faces]; normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]); norms=np.linalg.norm(normals,axis=1); good=norms>1e-8
-                normals[good]/=norms[good,None]
-                shade=.48+.52*np.clip(normals@light,0,1)
-                depths=depth[faces].mean(axis=1)
-                for i in np.flatnonzero(good & (depth[faces].min(axis=1)>.1)):
-                    face_color=color[i] if color.ndim==2 else color
-                    rgb=tuple(np.clip(face_color*shade[i],0,255).astype(np.uint8).tolist())
-                    points=projected[faces[i]]
-                    if points[:,0].max() < 0 or points[:,0].min()>w or points[:,1].max()<0 or points[:,1].min()>h: continue
-                    faces_to_draw.append((depths[i],points,rgb))
-            for _,points,color in sorted(faces_to_draw,key=lambda f:f[0],reverse=True):
-                painter.polygon([tuple(p) for p in points],fill=color)
-            process.stdin.write(im.tobytes())
+        for shot in story['shots']:
+            bg,fixed=worlds[shot['world']]
+            for frame in range(shot['duration']*fps):
+                t=frame/fps; im=bg.copy(); painter=ImageDraw.Draw(im)
+                if shot['world'] in ('enchanted','spirit'):
+                    painter.ellipse((w*.70,h*.10,w*.82,h*.10+w*.12),fill=(204,200,182))
+                camera=np.array([4.3+0.3*math.sin(t*.35),4.1,12.0]); target=np.array([0,2.0,0])
+                forward=normalize(target-camera); right=normalize(np.cross(forward,[0,1,0])); up=np.cross(right,forward)
+                light=normalize(np.array([-.5,1.2,1.0])); faces_to_draw=[]
+                for vertices,faces,color in fixed+actor_geometry(actors[shot['character']],shot,t):
+                    rel=vertices-camera; depth=rel@forward; projected=np.c_[w/2+(rel@right)*(min(w,h)*1.9)/np.maximum(depth,.01),h*.56-(rel@up)*(min(w,h)*1.9)/np.maximum(depth,.01)]
+                    tri=vertices[faces]; normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]); norms=np.linalg.norm(normals,axis=1); good=norms>1e-8
+                    normals[good]/=norms[good,None]
+                    shade=.48+.52*np.clip(normals@light,0,1)
+                    depths=depth[faces].mean(axis=1)
+                    for i in np.flatnonzero(good & (depth[faces].min(axis=1)>.1)):
+                        face_color=color[i] if color.ndim==2 else color
+                        rgb=tuple(np.clip(face_color*shade[i],0,255).astype(np.uint8).tolist())
+                        points=projected[faces[i]]
+                        if points[:,0].max() < 0 or points[:,0].min()>w or points[:,1].max()<0 or points[:,1].min()>h: continue
+                        faces_to_draw.append((depths[i],points,rgb))
+                for _,points,color in sorted(faces_to_draw,key=lambda f:f[0],reverse=True):
+                    painter.polygon([tuple(p) for p in points],fill=color)
+                if shot['effect']=='sparkles':
+                    for i in range(14):
+                        x=w*(.18+((i*73)%64)/100); y=h*(.22+((i*37+int(t*20))%53)/100)
+                        radius=1+(i%3); painter.ellipse((x-radius,y-radius,x+radius,y+radius),fill=(234,205,255))
+                process.stdin.write(im.tobytes())
         process.stdin.close(); errors=process.stderr.read().decode('utf-8','replace'); code=process.wait(timeout=120)
         if code: raise RuntimeError('Encoder failed: '+errors[-800:])
         if not dest.is_file() or dest.stat().st_size<1000: raise RuntimeError('No usable video produced')
