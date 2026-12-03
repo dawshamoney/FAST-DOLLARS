@@ -12,7 +12,7 @@ It is not ready to sell: Capafy execution, commercial terms, safety, and FFmpeg/
 
 ## New free local 3D asset experiment
 
-`world-studio/` uses two CC0-identified rigged fictional models and CC0 nature assets with real skeletal animation on CPU, without an external API. It produces short, silent preset forest scenes, not free-form AI video. It is an experimental draft, untested on Capafy and not ready for sale. See `docs/FREE_WORLD_STUDIO_AR.md` and `world-studio/ASSET_SOURCES.md` for results, provenance and licensing limits. `world-studio-draft.zip` is for local evaluation only.
+`world-studio/` uses three CC0-identified rigged fictional models and CC0 nature assets with real skeletal animation on CPU, without an external API. It produces short, silent preset forest scenes, not free-form AI video. It is an experimental draft, untested on Capafy and not ready for sale. See `docs/FREE_WORLD_STUDIO_AR.md` and `world-studio/ASSET_SOURCES.md` for results, provenance and licensing limits. `world-studio-draft.zip` is for local evaluation only.
 
 ## Tests
 

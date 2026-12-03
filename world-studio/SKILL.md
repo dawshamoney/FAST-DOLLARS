@@ -1,6 +1,6 @@
 ---
 name: fictional-world-studio
-description: Render short, silent low-poly 3D scenes with two bundled fictional characters and skeletal animations on a CPU. This experimental preset renderer is not AI text-to-video.
+description: Render short, silent low-poly 3D scenes with three bundled fictional characters and skeletal animations on a CPU. This experimental preset renderer is not AI text-to-video.
 ---
 
 # Fictional World Studio — experimental draft
@@ -9,9 +9,10 @@ This is a local 3D renderer using bundled assets and prerecorded skeletal animat
 
 ## Choices
 
-- `character`: `robot` or `mage` (a fictional fantasy wizard).
+- `character`: `robot`, `mage` (a fictional fantasy wizard), or `traveler` (a stylized mannequin).
 - `world`: `enchanted` (night) or `daylight` (day). Both use the same forest preset; these are not entirely different worlds.
 - `action` for robot: `idle`, `walk`, `run`, `dance`, `wave`, `jump`.
+- `action` for traveler: `idle`, `walk`, `run`, `cast`, `interact`.
 - `action` for mage: `idle`, `walk`, `run`, `cast`, `cheer`, `jump`.
 - `layout`: `vertical` 360×640 or `horizontal` 640×360; 20 fps; one shot of 2–6 seconds, silent.
 

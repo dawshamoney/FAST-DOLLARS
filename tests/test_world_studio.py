@@ -35,6 +35,37 @@ class WorldStudioTests(unittest.TestCase):
         for name in ('tree_pineTallA','tree_oak','mushroom_redGroup','rock_largeA'):
             self.assertTrue(studio.GLB(studio.ASSETS/'nature'/f'{name}.glb').geometry())
 
+    def test_traveler_motion_and_normalized_gltf_accessors(self):
+        actor=studio.GLB(studio.ASSETS/'traveler/survivor.glb')
+        self.assertTrue(set(studio.ACTIONS['traveler'].values()).issubset(actor.animations))
+        self.assertIn('STEP', {s.get('interpolation','LINEAR') for a in actor.animations.values() for s in a['samplers']})
+        normalized=[i for i,a in enumerate(actor.doc['accessors']) if a.get('normalized')]
+        self.assertTrue(normalized)
+        for i in normalized:
+            values=actor.accessor(i)
+            self.assertLessEqual(float(values.max()),1.0)
+            self.assertGreaterEqual(float(values.min()),-1.0)
+        for action in studio.ACTIONS['traveler'].values():
+            with self.subTest(action=action):
+                first=actor.matrices(action,0); later=actor.matrices(action,.25)
+                self.assertTrue(any(not np.allclose(first[k],later[k]) for k in first))
+                geometry=actor.geometry(action,.25)
+                self.assertTrue(all(np.isfinite(v).all() and f.max()<len(v) for v,f,_ in geometry))
+                extent=np.ptp(np.concatenate([v for v,_,_ in geometry]),axis=0)
+                self.assertTrue(np.all(extent < 10),extent)
+                self.assertGreater(extent.max(),.2)
+
+    def test_cli_renders_traveler(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp)/'traveler.mp4'
+            cmd=[sys.executable,str(ROOT/'world-studio/scripts/render.py'),'--scene',str(ROOT/'world-studio/examples/traveler-walk.json'),'--output',str(out)]
+            result=subprocess.run(cmd,env={**os.environ,'OPENBLAS_NUM_THREADS':'1'},text=True,capture_output=True,timeout=120)
+            self.assertEqual(result.returncode,0,result.stderr)
+            info=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-hide_banner','-i',str(out)],capture_output=True,text=True).stderr
+            self.assertIn('640x360',info); self.assertIn('Duration: 00:00:03.00',info)
+            result=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-i',str(out),'-f','null','-'],capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+
     def test_validation_rejects_unsafe_or_unsupported_inputs(self):
         invalid=[{'action':'arbitrary'}, {'world':'space'}, {'layout':[]}, {'duration':True},
                  {'duration':7}, {'character':'mage','action':'dance'}, {'character':[]}, {'asset':'../../x'}, {'duration':2,'url':'https://example.com'}, []]

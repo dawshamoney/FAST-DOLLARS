@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'
 SIZES = {'vertical': (360, 640), 'horizontal': (640, 360)}
 ACTIONS = {'robot': {'walk': 'Walking', 'run': 'Running', 'dance': 'Dance', 'wave': 'Wave', 'idle': 'Idle', 'jump': 'Jump'},
-           'mage': {'walk': 'Walking_A', 'run': 'Running_A', 'idle': 'Idle', 'cast': 'Spellcast_Long', 'cheer': 'Cheer', 'jump': 'Jump_Full_Short'}}
+           'mage': {'walk': 'Walking_A', 'run': 'Running_A', 'idle': 'Idle', 'cast': 'Spellcast_Long', 'cheer': 'Cheer', 'jump': 'Jump_Full_Short'},
+           'traveler': {'idle': 'Idle_Loop', 'walk': 'Walk_Loop', 'run': 'Sprint_Loop', 'cast': 'Spell_Simple_Shoot', 'interact': 'Interact'}}
 WORLDS = {'enchanted': ((12, 18, 48), (69, 66, 117), (54, 87, 75)),
           'daylight': ((73, 145, 201), (191, 219, 211), (95, 149, 78))}
 
@@ -47,7 +48,7 @@ def interpolate(times, values, t, rotation=False):
 
 class GLB:
     """Reader limited to trusted bundled glTF assets, not arbitrary uploaded models."""
-    TYPES = {5121:'u1', 5123:'<u2', 5125:'<u4', 5126:'<f4'}
+    TYPES = {5120:'i1', 5121:'u1', 5122:'<i2', 5123:'<u2', 5125:'<u4', 5126:'<f4'}
     COUNTS = {'SCALAR':1, 'VEC2':2, 'VEC3':3, 'VEC4':4, 'MAT4':16}
 
     def __init__(self, path):
@@ -100,6 +101,9 @@ class GLB:
         count=self.COUNTS[a['type']]; dtype=np.dtype(self.TYPES[a['componentType']]); offset=view.get('byteOffset',0)+a.get('byteOffset',0)
         stride=view.get('byteStride',dtype.itemsize*count)
         array=np.ndarray((a['count'],count),dtype=dtype,buffer=self.binary,offset=offset,strides=(stride,dtype.itemsize)).copy()
+        if a.get('normalized',False) and np.issubdtype(dtype, np.integer):
+            bounds=np.iinfo(dtype)
+            array=np.maximum(array.astype(float)/bounds.max,-1.0)
         self.cache[idx]=array
         return array
 
@@ -113,9 +117,13 @@ class GLB:
                 path=ch['target']['path']; node=ch['target']['node']
                 if path not in ('translation','rotation','scale'): continue  # facial morph targets not yet supported
                 sampler=anim['samplers'][ch['sampler']]
-                if sampler.get('interpolation','LINEAR') != 'LINEAR': raise ValueError('Unsupported animation interpolation')
+                interpolation=sampler.get('interpolation','LINEAR')
                 times=self.accessor(sampler['input'])[:,0]; vals=self.accessor(sampler['output'])
-                channels[(node,path)]=interpolate(times,vals,time,path=='rotation')
+                if interpolation == 'STEP':
+                    channels[(node,path)]=vals[max(0,min(len(times)-1,int(np.searchsorted(times,time,side='right'))-1))]
+                elif interpolation == 'LINEAR':
+                    channels[(node,path)]=interpolate(times,vals,time,path=='rotation')
+                else: raise ValueError('Unsupported animation interpolation')
         result={}
         def matrix(i):
             if i not in result:
@@ -160,7 +168,8 @@ def render_frames(scene, output):
     dest=Path(output)
     if dest.suffix.lower()!='.mp4' or dest.exists(): raise ValueError('Output must be a new .mp4 file.')
     dest.parent.mkdir(parents=True,exist_ok=True)
-    actor=GLB(ASSETS/('robot/RobotExpressive.glb' if character=='robot' else 'mage/Mage.glb'))
+    actor_path={'robot':'robot/RobotExpressive.glb','mage':'mage/Mage.glb','traveler':'traveler/survivor.glb'}
+    actor=GLB(ASSETS/actor_path[character])
     tree=GLB(ASSETS/'nature/tree_pineTallA.glb').geometry()
     oak=GLB(ASSETS/'nature/tree_oak.glb').geometry()
     rock=GLB(ASSETS/'nature/rock_largeA.glb').geometry()
@@ -189,7 +198,9 @@ def render_frames(scene, output):
             forward=normalize(target-camera); right=normalize(np.cross(forward,[0,1,0])); up=np.cross(right,forward)
             light=normalize(np.array([-.5,1.2,1.0])); faces_to_draw=[]
             actor_geom=actor.geometry(ACTIONS[character][action],t)
-            if character=='mage': actor_geom=[(v*1.55,f,c) for v,f,c in actor_geom]
+            if character in ('mage','traveler'):
+                scale=1.55 if character=='mage' else 2.0
+                actor_geom=[(v*scale,f,c) for v,f,c in actor_geom]
             for vertices,faces,color in [floor]+fixed+actor_geom:
                 rel=vertices-camera; depth=rel@forward; projected=np.c_[w/2+(rel@right)*(min(w,h)*1.9)/np.maximum(depth,.01),h*.56-(rel@up)*(min(w,h)*1.9)/np.maximum(depth,.01)]
                 tri=vertices[faces]; normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]); norms=np.linalg.norm(normals,axis=1); good=norms>1e-8
