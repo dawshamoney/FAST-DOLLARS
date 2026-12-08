@@ -1,0 +1,24 @@
+خانات itch.io — Little Hours
+
+Title: Little Hours: Cozy Café Pixel Asset Pack
+Project URL slug: little-hours-cozy-cafe-pixel-pack
+(الجزء الأول من الرابط هو اسم حسابك؛ لا نعرفه ولا نضمن توفر الاسم.)
+Short description: A compact pixel-art collection of café furniture, drinks and décor for 2D games.
+Classification: Assets أو Game Assets، مش Games.
+Kind of project: Downloadable.
+Release status: In development حاليًا، لأن خريطة Tiled لم تُراجع بصريًا. يُمكن اختيار Released بعد الاختبار ومراجعة النسخة النهائية.
+Pricing: Paid. سعر اختبار مقترح 2.99 USD للصفحة. خيار Suggested donation يخص $0 or donate، وليس مطلوبًا في Paid.
+Uploads: ارفع full-paid-pack.zip كملف مدفوع، وfree-sample.zip كعينة فقط. بعد ضبط السعر حدد خيار “This file is a demo and can be downloaded for free” للعينة فقط. لا تختَر Demo للملف الكامل. نوع الملفات Graphical Assets إذا توفر، ولا تحدد Windows أو Mac أو Linux كأنها برامج تنفيذية.
+Description: انسخ ملف description-en.txt.
+Genre: اتركه فارغًا إن سمح الموقع؛ المنتج أصول وليس لعبة.
+Tags: 2D, Pixel Art, Top-Down, Cozy, Cafe, Sprites, Tileset, Asset Pack, Interior, Furniture.
+AI generation disclosure: Yes. إذا ظهرت الأنواع الفرعية، اختر Graphics وCode وText & Dialog لما يتضمنه الملف من رسومات وكود معرض وكتابة بمساعدة AI. لا تختَر Sounds، لأنه لا يوجد صوت. لا تختَر No AI.
+App store links: اتركها فارغة؛ لم يُنشر المنتج في متاجر أخرى.
+Custom noun: asset pack.
+Community: Comments، لو مستعد تتابع التعليقات. ممكن Disabled لو مش هتقدر ترد.
+Visibility: Draft أثناء المراجعة، ثم Public بنفسك بعد التأكد من السعر والإفصاح والتحميل والاستلام. لا ننصح بالنشر قبل مراجعة الخريطة بصريًا واختبار تنزيل الملفات.
+
+Cover: الملف 01-cover/cover-630x500.png، مقاس 630x500 المطلوب.
+Screenshots: الصور الثلاث في 02-screenshots. كلها مبنية من الأصول الموجودة فعلًا؛ لا تمثل لعبة جاهزة.
+
+الصور والرسومات صُممت بكود مكتوب بمساعدة ذكاء اصطناعي، بدون مولد صور أو ملفات رسومات من طرف ثالث. المنتج لم يُنشر على itch.io ولا توجد ضمانات للمبيعات أو التوافق مع أي محرك لم يُختبر.

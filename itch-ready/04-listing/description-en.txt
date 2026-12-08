@@ -1,0 +1,20 @@
+Create a cozy 2D café with a compact collection of matching pixel-art furniture, décor and food. Use the individual transparent PNGs or the sprite atlas to build your own scene.
+
+WHAT'S INCLUDED
+• 49 transparent sprites on 32 × 32 pixel canvases, individually and in an 8-column atlas.
+• 3 floor tiles on a 16 × 16 pixel grid, individually and in a floor atlas.
+• 1 steam animation strip with four 32 × 32 frames.
+• A sample Tiled TMX map, a sprite catalog in CSV and JSON, and a palette file.
+• An offline sprite gallery and a commercial-use license.
+
+FREE SAMPLE
+Try 10 sprites and 1 floor tile in the free demo before purchasing the full pack.
+
+LICENSE
+Use the included assets in personal or commercial games and applications. Attribution is appreciated but not required. Do not redistribute or resell the raw assets as an asset pack. See LICENSE.txt for the full terms.
+
+PLEASE NOTE
+This is an asset pack, not a game. Characters, sound, collision, a game engine project and an autotile system are not included. The sample Tiled map was structurally checked but has not been visually tested in Tiled or a game engine.
+
+AI DISCLOSURE
+The artwork was created with a pixel-rendering script developed using a generative AI coding assistant. The included gallery code and written documentation were also AI-assisted. No generative image model or third-party sprite pack was used.
