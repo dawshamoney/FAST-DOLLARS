@@ -1,0 +1,64 @@
+Dialogue Suite Pro — Fab upload manifest
+=========================================
+
+Plugin folder : DialogueSuite/
+Version       : 1.0.0
+Engine        : UE 5.4.0
+Built         : 2026-12-13
+Files         : 34
+Uncompressed  : 0.10 MB
+Archive       : DialogueSuite.zip (45.9 KB)
+SHA-256       : d6b6ad1f71253b83e261cc2b12c68e59b826f78eb50605413cec4e6267dd3d84
+
+Contents
+--------
+  Config/DefaultDialogueSuite.ini                                 0.3 KB
+  Content/Dialogue/DS_SampleArabic.csv                            0.7 KB
+  Content/Dialogue/DS_SampleGuard.csv                             1.0 KB
+  DialogueSuite.uplugin                                           0.9 KB
+  Resources/Icon128.png                                           1.2 KB
+  Resources/Icon512.png                                           4.6 KB
+  Source/DialogueSuite/DialogueSuite.Build.cs                     1.0 KB
+  Source/DialogueSuite/Private/DialogueChoiceButton.cpp           0.5 KB
+  Source/DialogueSuite/Private/DialogueConditionEvaluator.cpp      1.8 KB
+  Source/DialogueSuite/Private/DialogueImportExport.cpp          17.6 KB
+  Source/DialogueSuite/Private/DialogueRunner.cpp                 6.5 KB
+  Source/DialogueSuite/Private/DialogueSaveGame.cpp               0.9 KB
+  Source/DialogueSuite/Private/DialogueSuiteModule.cpp            0.1 KB
+  Source/DialogueSuite/Private/DialogueTextDirection.cpp          6.4 KB
+  Source/DialogueSuite/Private/DialogueTypes.cpp                  3.2 KB
+  Source/DialogueSuite/Private/DialogueWidgetBase.cpp             8.9 KB
+  Source/DialogueSuite/Public/DialogueChoiceButton.h              1.1 KB
+  Source/DialogueSuite/Public/DialogueConditionEvaluator.h        0.8 KB
+  Source/DialogueSuite/Public/DialogueImportExport.h              2.1 KB
+  Source/DialogueSuite/Public/DialogueRunner.h                    6.4 KB
+  Source/DialogueSuite/Public/DialogueRuntimeState.h              2.5 KB
+  Source/DialogueSuite/Public/DialogueSaveGame.h                  1.5 KB
+  Source/DialogueSuite/Public/DialogueTextDirection.h             1.5 KB
+  Source/DialogueSuite/Public/DialogueTypes.h                     6.4 KB
+  Source/DialogueSuite/Public/DialogueWidgetBase.h                5.2 KB
+  Source/DialogueSuiteEditor/DialogueSuiteEditor.Build.cs         0.8 KB
+  Source/DialogueSuiteEditor/Private/DialogueAssetEditorToolkit.cpp     10.1 KB
+  Source/DialogueSuiteEditor/Private/DialogueAssetEditorToolkit.h      2.6 KB
+  Source/DialogueSuiteEditor/Private/DialogueSuiteEditorModule.cpp      3.2 KB
+  Source/DialogueSuiteEditor/Private/DialogueTypeActions.cpp      1.0 KB
+  Source/DialogueSuiteEditor/Private/DialogueTypeActions.h        0.6 KB
+  Source/DialogueSuiteEditor/Private/SDialogueGraphEditor.cpp      3.1 KB
+  Source/DialogueSuiteEditor/Private/SDialogueGraphEditor.h       1.4 KB
+  Source/DialogueSuiteEditor/Public/DialogueSuiteEditorModule.h      0.8 KB
+
+Upload
+------
+1. Fab > Add new product > Tools & Plugins > Code Plugin
+2. Select DialogueSuite.zip
+3. Choose the UE versions you support (each is compiled by Fab — a failure
+   sends the submission back to Draft)
+4. Paste the listing copy from listing/listing-page.md
+5. Upload the media gallery (images >= 1920x1080)
+
+Checklist
+---------
+[ ] Built and tested in a local host project on UE 5.4.0
+[ ] Demo map opens and the six interactions in DEMO_MAP.md work
+[ ] Listing text and media ready
+[ ] AI-usage disclosure set (required when any generation tool was used)

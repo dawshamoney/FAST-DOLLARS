@@ -1,0 +1,31 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0.0",
+	"FriendlyName": "Dialogue Suite Pro",
+	"Description": "Production-ready branching dialogue for Unreal Engine 5: conditions, CSV authoring, save/load, and Arabic/RTL support out of the box. Runtime + editor tooling, full C++ source.",
+	"Category": "Game Systems",
+	"CreatedBy": "FAST DOLLARS",
+	"CreatedByURL": "https://github.com/dawshamoney",
+	"DocsURL": "https://github.com/dawshamoney/FAST-DOLLARS/blob/main/products/dialogue-suite/docs/docs/index.md",
+	"MarketplaceURL": "",
+	"SupportURL": "https://github.com/dawshamoney/FAST-DOLLARS/issues",
+	"EngineVersion": "5.4.0",
+	"CanContainContent": true,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "DialogueSuite",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "DialogueSuiteEditor",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit"
+		}
+	],
+	"Plugins": []
+}
