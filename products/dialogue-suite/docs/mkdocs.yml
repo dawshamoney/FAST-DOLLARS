@@ -44,6 +44,7 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - Try it in 3 minutes: demo.md
   - Core concepts: concepts.md
   - CSV workflow: csv.md
   - Arabic & RTL: rtl.md

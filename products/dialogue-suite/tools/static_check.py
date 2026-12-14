@@ -234,6 +234,35 @@ def check_reflection():
             bad(f"{h.name}: '{gen[0]}' must be the LAST include in the file")
 
 
+# ---------------------------------------------------------------- Unreal API misuse
+# These meta-specifiers exist on specific base classes. Using one on the wrong base is a
+# UHT error, and it is invisible in a code review.
+COMPONENT_ONLY = ("BlueprintSpawnableComponent", "Blueprintable, meta = (BlueprintSpawnableComponent")
+
+
+def check_meta_specifiers():
+    for h in headers():
+        text = read(h)
+        for m in re.finditer(r"UCLASS\(((?:[^()]|\([^()]*\))*)\)(?:[^;{]*?)\bclass\s+\w+_API\s+(\w+)\s*:\s*public\s+(\w+)",
+                             text, re.S):
+            meta, cls, base = m.group(1), m.group(2), m.group(3)
+            if "BlueprintSpawnableComponent" in meta:
+                if base != "UActorComponent" and "Component" not in base:
+                    bad(f"{h.name}: {cls} derives from {base} but uses "
+                        f"BlueprintSpawnableComponent (UActorComponent meta only)")
+            if "Abstract" in meta and re.search(rf"CreateWidget<{cls}>", "".join(
+                    read(c) for c in sources())):
+                bad(f"{h.name}: {cls} is Abstract but is instantiated with CreateWidget")
+
+    # UCLASS on an AActor must not claim BlueprintSpawnableComponent-only meta.
+    for h in headers():
+        text = read(h)
+        for m in re.finditer(r"UCLASS\(((?:[^()]|\([^()]*\))*)\)(?:[^;{]*?)\bclass\s+\w+_API\s+(\w+)\s*:\s*public\s+AActor",
+                             text, re.S):
+            if "BlueprintSpawnableComponent" in m.group(1):
+                bad(f"{h.name}: {m.group(2)} is an AActor with BlueprintSpawnableComponent meta")
+
+
 # ---------------------------------------------------------------- run
 def main():
     check_add_dynamic()
@@ -244,6 +273,7 @@ def main():
     check_modules()
     check_includes()
     check_reflection()
+    check_meta_specifiers()
 
     print("=" * 74)
     print("  UNREAL C++ STATIC CHECKS")

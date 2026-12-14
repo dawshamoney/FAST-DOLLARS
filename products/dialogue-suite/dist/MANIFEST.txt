@@ -5,10 +5,10 @@ Plugin folder : DialogueSuite/
 Version       : 1.0.0
 Engine        : UE 5.4.0
 Built         : 2026-12-14
-Files         : 34
-Uncompressed  : 0.10 MB
-Archive       : DialogueSuite.zip (45.9 KB)
-SHA-256       : 90fa1b301986621233b3ccb5f8f7521050ffdc3e4c5941b6596dbb4b3170f09e
+Files         : 36
+Uncompressed  : 0.12 MB
+Archive       : DialogueSuite.zip (52.7 KB)
+SHA-256       : 01c84cd6380a1c49408b6aca57ff99291977dd1d2cf7afc1b82ff6bc98380203
 
 Contents
 --------
@@ -21,6 +21,7 @@ Contents
   Source/DialogueSuite/DialogueSuite.Build.cs                     1.0 KB
   Source/DialogueSuite/Private/DialogueChoiceButton.cpp           0.5 KB
   Source/DialogueSuite/Private/DialogueConditionEvaluator.cpp      1.8 KB
+  Source/DialogueSuite/Private/DialogueDemoNPC.cpp               14.1 KB
   Source/DialogueSuite/Private/DialogueImportExport.cpp          17.6 KB
   Source/DialogueSuite/Private/DialogueRunner.cpp                 6.5 KB
   Source/DialogueSuite/Private/DialogueSaveGame.cpp               0.9 KB
@@ -30,6 +31,7 @@ Contents
   Source/DialogueSuite/Private/DialogueWidgetBase.cpp             8.9 KB
   Source/DialogueSuite/Public/DialogueChoiceButton.h              1.1 KB
   Source/DialogueSuite/Public/DialogueConditionEvaluator.h        0.8 KB
+  Source/DialogueSuite/Public/DialogueDemoNPC.h                   5.1 KB
   Source/DialogueSuite/Public/DialogueImportExport.h              2.1 KB
   Source/DialogueSuite/Public/DialogueRunner.h                    6.4 KB
   Source/DialogueSuite/Public/DialogueRuntimeState.h              2.5 KB

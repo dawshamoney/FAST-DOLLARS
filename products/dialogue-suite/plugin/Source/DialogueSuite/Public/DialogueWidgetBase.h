@@ -32,7 +32,7 @@ class UBorder;
  *
  * Either way, all the RTL handling, choice gating, and input is done for you.
  */
-UCLASS(Abstract, Blueprintable, DisplayName = "Dialogue Widget Base")
+UCLASS(Blueprintable, DisplayName = "Dialogue Widget Base")
 class DIALOGUESUITE_API UDialogueWidgetBase : public UUserWidget
 {
 	GENERATED_BODY()

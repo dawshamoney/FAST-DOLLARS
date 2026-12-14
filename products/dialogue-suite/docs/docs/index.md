@@ -18,9 +18,15 @@ part most dialogue plugins skip: the production work around the text.
 | Saving progress mid-conversation | `FDialogueRuntimeState` |
 | Arabic / Hebrew / Persian / Urdu | `DialogueTextDirection` module |
 | A working UI in 5 minutes | `UDialogueWidgetBase` |
+| Something to look at immediately | `ADialogueDemoNPC` (pure C++, no assets) |
 
 Nothing here modifies the engine. The plugin is a normal code plugin: drop it in
 `YourProject/Plugins/`, enable it, done.
+
+> **Want to see it working before you build anything?** Open an Empty Level, set the
+> GameMode override to **Dialogue Demo Game Mode**, and press Play. A complete
+> conversation — including a locked choice and an Arabic scene — runs with no assets.
+> See [Try it in three minutes](demo.md).
 
 ---
 

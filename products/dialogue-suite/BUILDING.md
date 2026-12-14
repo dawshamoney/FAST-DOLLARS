@@ -109,7 +109,7 @@ DialogueTest/
 5. Tools → Dialogue Suite → Open Plugin Folder  (يتأكد إن المسارات سليمة)
 ```
 
-بعدها الـ Demo Map: `DEMO_MAP.md`.
+بعدها جرّب الديمو: Empty Level + `Dialogue Demo Game Mode` → Play. (`DEMO.md`)
 
 ---
 

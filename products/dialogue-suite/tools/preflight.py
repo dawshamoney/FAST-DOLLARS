@@ -118,10 +118,10 @@ def check_structure():
 
 # ---------------------------------------------------------------- code hygiene
 def check_code():
-    sources = sorted(PLUGIN.rglob("*.cpp")) + sorted(PLUGIN.rglob("*.h"))
-    require(len(sources) >= 10, f"plugin ships {len(sources)} C++ files")
+    sources_list = sorted(PLUGIN.rglob("*.cpp")) + sorted(PLUGIN.rglob("*.h"))
+    require(len(sources_list) >= 10, f"plugin ships {len(sources_list)} C++ files")
 
-    for path in sources:
+    for path in sources_list:
         text = path.read_text(encoding="utf-8", errors="ignore")
         rel = path.relative_to(PLUGIN)
 
@@ -154,18 +154,27 @@ def check_code():
                         f"{pub.name}: {name} is exported with DIALOGUESUITE_API")
 
     leftovers = 0
-    for path in sources:
+    for path in sources_list:
         text = path.read_text(encoding="utf-8", errors="ignore")
         leftovers += len(re.findall(r"\b(TODO|FIXME|HACK)\b", text))
     soft(leftovers == 0, f"no TODO/FIXME markers left in source (found {leftovers})")
 
     # Content must ship at least something usable
     content = PLUGIN / "Content"
+    # Fab rejects zip archives that contain unused (empty) folders.
+    empties = [d for d in PLUGIN.rglob("*") if d.is_dir() and not any(d.iterdir())]
+    require(not empties,
+            f"no empty folders in the plugin (found {[str(e.relative_to(PLUGIN)) for e in empties]})"
+            if empties else "no empty folders in the plugin")
+
+    # A demo that ships as C++ is as good as a demo map, and needs no .uasset.
+    demo_sources = [c for c in sources_list if "Demo" in c.name]
     uassets = list(content.rglob("*.uasset")) if content.is_dir() else []
-    guide = ROOT / "DEMO_MAP.md"
-    soft(len(uassets) >= 1,
-         f"Content/ ships {len(uassets)} .uasset file(s) "
-         f"(build the demo map from DEMO_MAP.md before uploading)")
+
+    require(len(demo_sources) >= 1 or len(uassets) >= 1,
+            "the plugin ships a runnable demo (C++ actor or .uasset)")
+    if demo_sources:
+        record(PASS, f"demo ships as C++ ({len(demo_sources)} file(s)) — no .uasset needed")
 
 
 # ---------------------------------------------------------------- resources

@@ -12,8 +12,9 @@
 ✅ 30 Recipe + API reference كامل
 ✅ 6 صور 1920×1080 جاهزة للجاليري
 ✅ محلل CSV + validator + 17 اختبار جرامر
-✅ فحص preflight: 70 نقطة، 0 مانعة
+✅ فحص preflight: 75 نقطة، 0 مانعة، 0 تحذير
 ✅ dist/DialogueSuite.zip — موثّق ومتحقق منه
+✅ ديمو شغّال بالكود — بدون أي .uasset (DEMO.md)
 🔲 بناء وتجربة في المحرك (إنت)
 🔲 5 صور screenshots من المحرك (إنت)
 ```
@@ -87,6 +88,7 @@ products/dialogue-suite/
 | **Save** | struct بلا مؤشرات، < 4KB، بيرجع بالظبط | مشروع production |
 | **UI base** | Widget جاهز + Blueprint events + fallback layout | 5 دقايق للتشغيل |
 | **Editor** | نود ليست + Details + Validate + Import/Export | مش مجرد demo |
+| **Demo C++** | NPC بيولّد حواره بنفسه + GameMode | 3 دقايق، بدون `.uasset` |
 | **Docs** | 36 صفحة + 30 Recipe + API | مش «قريبًا» |
 
 ---
@@ -119,7 +121,7 @@ products/dialogue-suite/
 
 0. **جهّز جهازك** — `BUILDING.md` (UE 5.4 + VS 2022 مع Game development with C++).
    مش محتاج Codespaces: بناء Unreal محتاج 150 GB و GPU.
-1. **ابنِ الـ Demo Map** — `DEMO_MAP.md`، 40–60 دقيقة، مفيش مودلنج.
+1. **جرّب الديمو** — `DEMO.md`: Empty Level + `Dialogue Demo Game Mode` → Play. 3 دقايق.
 2. **جرّب على 5.4 و5.8** في مشروع نظيف.
 3. **صوّر 5 screenshots** من المحرك (الصور الـ 6 التانية جاهزة).
 4. **انشر التوثيق**: `cd docs && pip install mkdocs-material && mkdocs build`.

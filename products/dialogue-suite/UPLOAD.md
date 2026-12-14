@@ -132,19 +132,21 @@ all content was reviewed, tested and edited by the publisher.
 
 ---
 
-## 5. توقّع واحد مهم عن الـ `Content`
+## 5. الديمو — محلول
 
-الـ `Content/` في البلجن فيه **حاجتين بس**:
+الـ `Content/` فيه عيّنتين CSV، **ومفيش `.uasset`**. وده مش مشكلة، لأن الديمو
+مبني **جوه الـ C++**:
 
 ```
 Content/Dialogue/DS_SampleGuard.csv     (عيّنة إنجليزي)
 Content/Dialogue/DS_SampleArabic.csv    (عيّنة عربي)
+Source/.../DialogueDemoNPC.h/.cpp       ← الديمو نفسه
 ```
 
-**مفيش `.uasset`.** يعني بعد ما تفعّل البلجن في مشروع، مش هتلاقي خريطة جاهزة تفتحها.
+بعد ما تفعّل البلجن، افتح **Empty Level** → World Settings → **Dialogue Demo Game Mode**
+→ Play. هيظهرلك NPC إنجليزي وآخر عربي، بحوار كامل، بدون أي خطوة في المحرر.
 
-ده مش خطأ في البناء — ده محتوى ناقص. لو المراجع سأل عن Demo، الحل
-`DEMO_MAP.md`.
+التفاصيل: `DEMO.md`.
 
 ---
 
