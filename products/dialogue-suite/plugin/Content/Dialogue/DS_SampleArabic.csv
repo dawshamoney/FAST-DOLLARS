@@ -1,0 +1,6 @@
+"NodeId","Type","Speaker","Text","Next","Choices","Event","ForceRTL","EnterConditions"
+"N_AR_Start","Line","الحارس","توقف. هذا الجسر مغلق بعد الغروب.","N_AR_Ask","","","1",""
+"N_AR_Ask","Choice","الحارس","ما شأنك أيها المسافر؟","","c_ar1=أنا مارّ فقط.>N_AR_Pass|c_ar2=أحدهم يحتاج المساعدة هناك.>N_AR_Pass","","1",""
+"N_AR_Pass","Line","الحارس","إذًا ستمشي في الظلام. ليست مشكلتي.","N_AR_Brand","","","1",""
+"N_AR_Brand","Line","الحارس","هذه ليست نسخة Fortnite الأصلية، بل محتوى مستقل.","N_AR_End","","","1",""
+"N_AR_End","End","","","","","","1",""
