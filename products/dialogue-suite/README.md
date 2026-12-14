@@ -117,6 +117,8 @@ products/dialogue-suite/
 
 ## الخطوات الجاية (بالترتيب، والباقي عليك)
 
+0. **جهّز جهازك** — `BUILDING.md` (UE 5.4 + VS 2022 مع Game development with C++).
+   مش محتاج Codespaces: بناء Unreal محتاج 150 GB و GPU.
 1. **ابنِ الـ Demo Map** — `DEMO_MAP.md`، 40–60 دقيقة، مفيش مودلنج.
 2. **جرّب على 5.4 و5.8** في مشروع نظيف.
 3. **صوّر 5 screenshots** من المحرك (الصور الـ 6 التانية جاهزة).
