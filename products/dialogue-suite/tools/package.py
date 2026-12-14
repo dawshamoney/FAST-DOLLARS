@@ -127,6 +127,23 @@ Upload
 4. Paste the listing copy from listing/listing-page.md
 5. Upload the media gallery (images >= 1920x1080)
 
+Upload steps
+------------
+1. fab.com > Add new product > Tools & Plugins > Code Plugin > Unreal Engine
+2. Upload this archive. Select UE 5.4 FIRST — every selected version is compiled
+   by Fab, and one failing version stops the whole submission.
+3. If the build fails, Fab returns the compiler log. Send it back verbatim; the
+   fix is usually one include or one deprecated API.
+4. Product details come from listing/listing-page.md (title, description, 20 tags).
+5. Gallery: listing/media/*.png (six 1920x1080 slides, 01-hero.png is the thumbnail).
+
+Known gap
+---------
+Content/ ships two sample CSVs and no .uasset, so there is no demo map to open.
+The build will pass; a human reviewer may still ask for one. DEMO_MAP.md is the
+build sheet. Do not describe the gallery as engine screenshots — the slides carry
+a "DESIGN SLIDE" label on purpose.
+
 Checklist
 ---------
 [ ] Built and tested in a local host project on UE {engine}
